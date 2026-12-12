@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { toIsoDate } from '../../domain/dates';
 import { storage } from '../../storage/client';
+import Banner from '../components/Banner';
+import Button from '../components/Button';
+import Card from '../components/Card';
 import { exportReminder } from './reminder';
 
 type Props = {
@@ -38,24 +41,25 @@ export default function ExportPanel({ lastExportAt, hasData, onExported }: Props
   }
 
   return (
-    <section className="card">
-      <h2>Backup</h2>
+    <Card title="Backup">
       {reminder.show && (
-        <p className="notice">
+        <Banner tone="warn">
           {reminder.reason === 'never'
             ? 'Non hai mai esportato i dati. Esporta ora: iOS può cancellarli.'
             : 'Ultimo export da più di 30 giorni. Esporta di nuovo: iOS può cancellarli.'}
-        </p>
+        </Banner>
       )}
       <p className="muted">
         Ultimo export:{' '}
         {lastExportAt ? new Date(lastExportAt).toLocaleString('it-IT') : 'mai'}
       </p>
-      <button type="button" className="primary" onClick={download} disabled={busy || !hasData}>
-        {busy ? 'Esportazione…' : 'Esporta .sqlite'}
-      </button>
+      <div className="row" style={{ marginTop: 'var(--space-3)' }}>
+        <Button variant="primary" onClick={download} disabled={busy || !hasData}>
+          {busy ? 'Esportazione…' : 'Esporta .sqlite'}
+        </Button>
+      </div>
       {!hasData && <p className="muted">Nessun dato da esportare.</p>}
-      {error && <p className="error">{error}</p>}
-    </section>
+      {error && <Banner tone="error">{error}</Banner>}
+    </Card>
   );
 }

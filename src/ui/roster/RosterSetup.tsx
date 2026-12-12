@@ -2,6 +2,10 @@ import { useState } from 'react';
 import { decryptRoster, type EncryptedRoster } from '../../roster/crypto';
 import { storage } from '../../storage/client';
 import type { RosterEntry } from '../../roster/roster';
+import Banner from '../components/Banner';
+import Button from '../components/Button';
+import Card from '../components/Card';
+import Field from '../components/Field';
 
 type Props = { onLoaded: (entries: RosterEntry[]) => void };
 
@@ -35,31 +39,32 @@ export default function RosterSetup({ onLoaded }: Props) {
 
   return (
     <main className="shell">
-      <header>
+      <header className="app-header">
         <h1>Hippodome</h1>
         <p className="muted">Sblocca l'elenco del personale. La password si inserisce una sola volta.</p>
       </header>
-      <section className="card">
+      <Card title="Password elenco">
         <form onSubmit={unlock} className="file">
-          <label htmlFor="roster-password">Password</label>
-          <input
-            id="roster-password"
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete="current-password"
-            disabled={busy}
-            required
-          />
-          <button type="submit" className="primary" disabled={busy || !password}>
+          <Field label="Password" htmlFor="roster-password">
+            <input
+              id="roster-password"
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="current-password"
+              disabled={busy}
+              required
+            />
+          </Field>
+          <Button type="submit" variant="primary" block disabled={busy || !password}>
             {busy ? 'Sblocco…' : 'Sblocca'}
-          </button>
+          </Button>
         </form>
         <p className="muted">
           L'elenco è cifrato nel bundle: senza password non è leggibile. La password non viene salvata.
         </p>
-        {error && <p className="error">{error}</p>}
-      </section>
+        {error && <Banner tone="error">{error}</Banner>}
+      </Card>
       <footer className="muted">Nessun dato lascia il telefono</footer>
     </main>
   );

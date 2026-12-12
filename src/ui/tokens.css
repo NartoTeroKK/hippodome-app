@@ -1,0 +1,99 @@
+/*
+ * Hippodome design tokens — single source of truth.
+ * Semantic CSS custom properties, light + dark. Components must use tokens,
+ * never raw hex/spacing literals. See .opencode/skills/frontend-suite.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Color (semantic) */
+  --bg: oklch(0.968 0.004 286);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.945 0.005 286);
+  --fg: oklch(0.21 0.01 286);
+  --muted: oklch(0.47 0.012 286);
+  --line: oklch(0.885 0.006 286);
+  --accent: oklch(0.52 0.19 262);
+  --accent-fg: oklch(1 0 0);
+  --accent-soft: oklch(0.52 0.19 262 / 0.12);
+  --warn: oklch(0.62 0.14 75);
+  --warn-soft: oklch(0.62 0.14 75 / 0.14);
+  --danger: oklch(0.52 0.2 27);
+  --danger-soft: oklch(0.52 0.2 27 / 0.1);
+  --success: oklch(0.55 0.14 155);
+  --ring: oklch(0.52 0.19 262);
+
+  /* Backwards-compatible aliases for not-yet-restyled screens */
+  --card: var(--surface);
+
+  /* Typography — system stack only (offline: no webfonts) */
+  --font-sans: -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --text-hero: 2.125rem;    /* 34px — next-shift hero */
+  --text-title: 1.25rem;    /* 20px */
+  --text-body: 1rem;        /* 16px */
+  --text-small: 0.8125rem;  /* 13px */
+  --text-caption: 0.75rem;  /* 12px — dense grid cells only */
+  --leading: 1.45;
+
+  /* Spacing — 4px scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* Radius */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  /* Shadow — subtle iOS-like elevation */
+  --shadow-sm: 0 1px 2px hsl(220 20% 20% / 0.06);
+  --shadow: 0 2px 10px hsl(220 20% 20% / 0.08);
+
+  /* Layout */
+  --shell-max: 720px;
+  --tabbar-h: 3.75rem; /* 60px + safe-area padding added in component */
+  --touch-min: 2.75rem; /* 44px minimum touch target */
+
+  --motion-fast: 160ms;
+  --motion-med: 240ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: oklch(0.16 0.01 264);
+    --surface: oklch(0.215 0.012 264);
+    --surface-2: oklch(0.26 0.014 264);
+    --fg: oklch(0.93 0.005 264);
+    --muted: oklch(0.68 0.012 264);
+    --line: oklch(0.31 0.014 264);
+    --accent: oklch(0.68 0.15 262);
+    --accent-fg: oklch(0.14 0.02 264);
+    --accent-soft: oklch(0.68 0.15 262 / 0.18);
+    --warn: oklch(0.78 0.13 80);
+    --warn-soft: oklch(0.78 0.13 80 / 0.16);
+    --danger: oklch(0.7 0.17 25);
+    --danger-soft: oklch(0.7 0.17 25 / 0.14);
+    --success: oklch(0.72 0.13 158);
+    --ring: oklch(0.68 0.15 262);
+    --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.3);
+    --shadow: 0 2px 10px hsl(0 0% 0% / 0.35);
+  }
+}
+
+/* Wider shell on larger screens (mobile-first: base = phone) */
+@media (min-width: 1024px) {
+  :root { --shell-max: 880px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-med: 0ms;
+  }
+}

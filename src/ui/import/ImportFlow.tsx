@@ -7,6 +7,10 @@ import { recognizeImage } from '../../ocr/engine';
 import { storage } from '../../storage/client';
 import type { Cell, Employee } from '../../storage/types';
 import { employeeLabel } from '../employees';
+import Banner from '../components/Banner';
+import Button from '../components/Button';
+import Card from '../components/Card';
+import LoadingState from '../components/LoadingState';
 import { cellKey, cellText, finalizeCells, parseCellInput } from './confirm';
 
 type Props = {
@@ -117,18 +121,12 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
   }
 
   if (stage === 'ocr') {
-    return (
-      <section className="card">
-        <h2>Lettura in corso…</h2>
-        <p className="muted">Il modello gira sul telefono. Non chiudere la pagina.</p>
-      </section>
-    );
+    return <LoadingState label="Lettura in corso… Il modello gira sul telefono. Non chiudere la pagina." />;
   }
 
   if ((stage === 'preview' || stage === 'saving') && dates) {
     return (
-      <section className="card">
-        <h2>Anteprima · settimana {dates[0]} → {dates[6]}</h2>
+      <Card title={`Anteprima · settimana ${dates[0]} → ${dates[6]}`}>
         <p className="muted">
           Controlla e correggi. I turni di {selected ? employeeLabel(selected) : selectedId} devono essere
           completi; le altre righe incomplete vengono salvate come «non letto».
@@ -137,11 +135,11 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
         </p>
 
         {overlaps.length > 0 && (
-          <p className="notice">
+          <Banner tone="warn">
             Sostituisce {overlaps.length === 1 ? 'l\'import' : 'gli import'}{' '}
             {overlaps.map((item) => `${item.firstDate} → ${item.lastDate}`).join(', ')}.
             Le date sovrapposte vengono rimpiazzate in blocco.
-          </p>
+          </Banner>
         )}
 
         <div className="import-scroll">
@@ -189,40 +187,38 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
         </div>
 
         {result.blocking.length > 0 && (
-          <p className="error">
+          <Banner tone="error">
             Completa i turni di {selected ? employeeLabel(selected) : selectedId} prima di salvare
             ({result.blocking.length} celle).
-          </p>
+          </Banner>
         )}
         {result.unread > 0 && (
           <p className="muted">{result.unread} celle non lette (le altre righe si salvano così).</p>
         )}
 
         <div className="row">
-          <button
-            type="button"
-            className="primary"
+          <Button
+            variant="primary"
             onClick={() => void confirm()}
             disabled={result.blocking.length > 0 || stage === 'saving'}
           >
             {stage === 'saving' ? 'Salvataggio…' : 'Conferma import'}
-          </button>
-          <button type="button" onClick={cancel}>
+          </Button>
+          <Button variant="ghost" onClick={cancel}>
             Annulla
-          </button>
+          </Button>
         </div>
-        {error && <p className="error">{error}</p>}
-      </section>
+        {error && <Banner tone="error">{error}</Banner>}
+      </Card>
     );
   }
 
   return (
-    <section className="card">
-      <h2>Importa turni</h2>
-      <p className="muted">
+    <Card title="Importa turni">
+      <p className="muted" style={{ marginBottom: 'var(--space-3)' }}>
         Scatta o scegli la foto del foglio turni. L'immagine non lascia il telefono.
       </p>
-      <label className="file">
+      <label className="file-picker">
         <span>Scegli foto</span>
         <input
           type="file"
@@ -233,12 +229,12 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
           }}
         />
       </label>
-      <div className="row">
-        <button type="button" onClick={cancel}>
+      <div className="row" style={{ marginTop: 'var(--space-3)' }}>
+        <Button variant="ghost" onClick={cancel}>
           Annulla
-        </button>
+        </Button>
       </div>
-      {error && <p className="error">{error}</p>}
-    </section>
+      {error && <Banner tone="error">{error}</Banner>}
+    </Card>
   );
 }

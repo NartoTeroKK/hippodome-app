@@ -10,6 +10,11 @@ import ImportFlow from './ui/import/ImportFlow';
 import HomeView from './ui/views/HomeView';
 import WeekView from './ui/views/WeekView';
 import { cellsFor } from './ui/views/cells';
+import Banner from './ui/components/Banner';
+import Card from './ui/components/Card';
+import Field from './ui/components/Field';
+import LoadingState from './ui/components/LoadingState';
+import TabBar, { type TabId } from './ui/components/TabBar';
 
 type View = 'home' | 'week' | 'settings' | 'import';
 
@@ -64,8 +69,8 @@ export default function App() {
   if (employees === undefined || selection === undefined) {
     return (
       <main className="shell">
-        <p className="muted">Caricamento…</p>
-        {error && <p className="error">{error}</p>}
+        <LoadingState />
+        {error && <Banner tone="error">{error}</Banner>}
       </main>
     );
   }
@@ -81,76 +86,58 @@ export default function App() {
   const selected = employees.find((employee) => employee.id === selection);
   const ownCells = cellsFor(imports, selection);
 
+  function selectTab(id: TabId) {
+    setView(id);
+  }
+
   return (
-    <main className="shell">
-      <header>
-        <h1>Hippodome</h1>
-        <p className="muted">{selected ? employeeLabel(selected) : selection}</p>
-      </header>
+    <>
+      <main className="shell has-tabbar">
+        <header className="app-header">
+          <h1>Hippodome</h1>
+          <p className="muted">{selected ? employeeLabel(selected) : selection}</p>
+        </header>
 
-      {error && <p className="error">{error}</p>}
+        {error && <Banner tone="error">{error}</Banner>}
 
-      {view === 'import' ? (
-        <ImportFlow
-          employees={employees}
-          selectedId={selection}
-          onCancel={() => setView('home')}
-          onSaved={async () => {
-            await refresh();
-            setView('home');
-          }}
-        />
-      ) : view === 'week' ? (
-        <>
-          <WeekView employees={employees} imports={imports} selectedId={selection} now={clock.now()} />
-          <nav className="row">
-            <button type="button" onClick={() => setView('home')}>
-              Torna ai turni
-            </button>
-          </nav>
-        </>
-      ) : view === 'home' ? (
-        <>
-          <HomeView cells={ownCells} now={clock.now()} />
-          <nav className="row">
-            <button type="button" className="primary" onClick={() => setView('import')}>
-              Importa turni
-            </button>
-            <button type="button" onClick={() => setView('week')}>
-              Settimana
-            </button>
-            <button type="button" onClick={() => setView('settings')}>
-              Impostazioni
-            </button>
-          </nav>
-        </>
-      ) : (
-        <>
-          <section className="card">
-            <h2>Chi sei</h2>
-            <select value={selection} onChange={(event) => void choose(event.target.value)}>
-              {employees.map((employee) => (
-                <option key={employee.id} value={employee.id}>
-                  {employeeLabel(employee)}
-                </option>
-              ))}
-            </select>
-            <p className="muted">Il cambio è immediato e non richiede un nuovo import.</p>
-          </section>
-          <ExportPanel
-            lastExportAt={lastExportAt}
-            hasData={imports.length > 0}
-            onExported={setLastExportAt}
+        {view === 'import' ? (
+          <ImportFlow
+            employees={employees}
+            selectedId={selection}
+            onCancel={() => setView('home')}
+            onSaved={async () => {
+              await refresh();
+              setView('home');
+            }}
           />
-          <nav className="row">
-            <button type="button" onClick={() => setView('home')}>
-              Torna ai turni
-            </button>
-          </nav>
-        </>
-      )}
+        ) : view === 'week' ? (
+          <WeekView employees={employees} imports={imports} selectedId={selection} now={clock.now()} />
+        ) : view === 'home' ? (
+          <HomeView cells={ownCells} now={clock.now()} onImport={() => setView('import')} />
+        ) : (
+          <>
+            <Card title="Chi sei">
+              <Field label="Dipendente" htmlFor="employee-select" hint="Il cambio è immediato e non richiede un nuovo import.">
+                <select id="employee-select" value={selection} onChange={(event) => void choose(event.target.value)}>
+                  {employees.map((employee) => (
+                    <option key={employee.id} value={employee.id}>
+                      {employeeLabel(employee)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </Card>
+            <ExportPanel
+              lastExportAt={lastExportAt}
+              hasData={imports.length > 0}
+              onExported={setLastExportAt}
+            />
+          </>
+        )}
 
-      <footer className="muted">T-09/T-10/T-11 · offline-ready</footer>
-    </main>
+        <footer className="muted">Nessun dato lascia il telefono</footer>
+      </main>
+      <TabBar active={view} onSelect={selectTab} />
+    </>
   );
 }
