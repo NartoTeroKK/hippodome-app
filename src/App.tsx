@@ -1,27 +1,31 @@
 import { useEffect, useState } from 'react';
-import type { Employee } from './storage/types';
+import { clock } from './domain/clock';
+import type { Employee, ImportRecord } from './storage/types';
 import { storage } from './storage/client';
 import { employeeLabel } from './ui/employees';
 import Onboarding from './ui/onboarding/Onboarding';
 import RosterSetup from './ui/roster/RosterSetup';
 import ExportPanel from './ui/export/ExportPanel';
 import ImportFlow from './ui/import/ImportFlow';
+import HomeView from './ui/views/HomeView';
+import WeekView from './ui/views/WeekView';
+import { cellsFor } from './ui/views/cells';
 
-type View = 'home' | 'settings' | 'import';
+type View = 'home' | 'week' | 'settings' | 'import';
 
 export default function App() {
   const [employees, setEmployees] = useState<Employee[] | undefined>(undefined);
   const [selection, setSelection] = useState<string | null | undefined>(undefined);
+  const [imports, setImports] = useState<ImportRecord[]>([]);
   const [lastExportAt, setLastExportAt] = useState<string | null>(null);
-  const [importsCount, setImportsCount] = useState(0);
   const [view, setView] = useState<View>('home');
   const [error, setError] = useState<string | null>(null);
 
   async function refresh() {
     const snapshot = await storage().getSnapshot();
     setEmployees(snapshot.employees);
+    setImports(snapshot.imports);
     setLastExportAt(snapshot.lastExportAt);
-    setImportsCount(snapshot.imports.length);
   }
 
   useEffect(() => {
@@ -33,8 +37,8 @@ export default function App() {
         if (cancelled) return;
         setEmployees(snapshot.employees);
         setSelection(snapshot.selection);
+        setImports(snapshot.imports);
         setLastExportAt(snapshot.lastExportAt);
-        setImportsCount(snapshot.imports.length);
       } catch (caught) {
         if (cancelled) return;
         setError(caught instanceof Error ? caught.message : String(caught));
@@ -75,6 +79,7 @@ export default function App() {
   }
 
   const selected = employees.find((employee) => employee.id === selection);
+  const ownCells = cellsFor(imports, selection);
 
   return (
     <main className="shell">
@@ -95,18 +100,25 @@ export default function App() {
             setView('home');
           }}
         />
+      ) : view === 'week' ? (
+        <>
+          <WeekView employees={employees} imports={imports} selectedId={selection} now={clock.now()} />
+          <nav className="row">
+            <button type="button" onClick={() => setView('home')}>
+              Torna ai turni
+            </button>
+          </nav>
+        </>
       ) : view === 'home' ? (
         <>
-          <section className="card">
-            <h2>Prossimo turno</h2>
-            <p className="placeholder">
-              {importsCount ? `${importsCount} import salvati` : 'Nessun turno importato'}
-            </p>
+          <HomeView cells={ownCells} now={clock.now()} />
+          <nav className="row">
             <button type="button" className="primary" onClick={() => setView('import')}>
               Importa turni
             </button>
-          </section>
-          <nav className="row">
+            <button type="button" onClick={() => setView('week')}>
+              Settimana
+            </button>
             <button type="button" onClick={() => setView('settings')}>
               Impostazioni
             </button>
@@ -127,7 +139,7 @@ export default function App() {
           </section>
           <ExportPanel
             lastExportAt={lastExportAt}
-            hasData={importsCount > 0}
+            hasData={imports.length > 0}
             onExported={setLastExportAt}
           />
           <nav className="row">
@@ -138,7 +150,7 @@ export default function App() {
         </>
       )}
 
-      <footer className="muted">Scaffold T-05/T-07/T-08/T-12 · offline-ready</footer>
+      <footer className="muted">T-09/T-10/T-11 · offline-ready</footer>
     </main>
   );
 }

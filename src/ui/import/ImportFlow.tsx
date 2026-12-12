@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { clock } from '../../domain/clock';
+import { overlappedImports, type ImportRange } from '../../domain/overlap';
 import { datesForWeek } from '../../domain/dates';
 import { extractCells, findWeekStart, MissingDatesError, type Token } from '../../ocr/extract';
 import { recognizeImage } from '../../ocr/engine';
@@ -24,6 +25,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
   const [dates, setDates] = useState<string[] | null>(null);
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [ocrMs, setOcrMs] = useState<number | null>(null);
+  const [overlaps, setOverlaps] = useState<ImportRange[]>([]);
 
   const selected = employees.find((employee) => employee.id === selectedId);
 
@@ -43,6 +45,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
     setError(null);
     setTexts({});
     setDates(null);
+    setOverlaps([]);
     const url = URL.createObjectURL(file);
     try {
       const image = new Image();
@@ -65,6 +68,9 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
       for (const cell of extraction.cells) {
         next[cellKey(cell.employeeId, week[cell.column])] = cellText(cell);
       }
+      const imports = await storage().loadImports();
+      const saved = imports.filter((item): item is typeof item & { id: number } => item.id !== undefined);
+      setOverlaps(overlappedImports(saved, week[0], week[6]));
       setDates(week);
       setTexts(next);
       setStage('preview');
@@ -90,7 +96,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
         lastDate: dates[6],
         createdAt: new Date().toISOString(),
         cells: result.cells,
-      });
+      }, overlaps.map((item) => item.id).filter((id) => Number.isInteger(id)));
       await onSaved();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -102,6 +108,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
     setStage('idle');
     setTexts({});
     setDates(null);
+    setOverlaps([]);
     setError(null);
     onCancel();
   }
@@ -124,6 +131,14 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
           completi; le altre righe incomplete vengono salvate come «non letto».
           {ocrMs !== null && ` OCR ${(ocrMs / 1000).toFixed(1)} s.`}
         </p>
+
+        {overlaps.length > 0 && (
+          <p className="notice">
+            Sostituisce {overlaps.length === 1 ? 'l\'import' : 'gli import'}{' '}
+            {overlaps.map((item) => `${item.firstDate} → ${item.lastDate}`).join(', ')}.
+            Le date sovrapposte vengono rimpiazzate in blocco.
+          </p>
+        )}
 
         <div className="import-scroll">
           <table className="import-table">

@@ -177,9 +177,12 @@ async function readImports() {
   }));
 }
 
-async function saveImport(record) {
+async function saveImport(record, removeIds = []) {
   let importId = null;
   await tx(async () => {
+    for (const removeId of removeIds) {
+      await run('DELETE FROM imports WHERE id = ?', [removeId]);
+    }
     await run('INSERT INTO imports(first_date, last_date, created_at) VALUES (?, ?, ?)', [
       record.firstDate,
       record.lastDate,
@@ -297,7 +300,7 @@ async function handle(type, payload) {
     }
     case 'saveImport': {
       await open();
-      return saveImport(payload.record);
+      return saveImport(payload.record, payload.removeIds ?? []);
     }
     case 'loadImports': {
       await open();

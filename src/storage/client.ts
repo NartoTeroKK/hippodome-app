@@ -78,10 +78,13 @@ export class StorageClient {
     return selection;
   }
 
-  async saveImport(record: ImportRecord): Promise<{ importId: number; cells: number }> {
+  async saveImport(
+    record: ImportRecord,
+    removeIds: number[] = [],
+  ): Promise<{ importId: number; cells: number }> {
     const errors = validateImport(record);
     if (errors.length) throw new Error(`invalid import: ${errors.join('; ')}`);
-    return this.call<Reply & { importId: number; cells: number }>('saveImport', { record });
+    return this.call<Reply & { importId: number; cells: number }>('saveImport', { record, removeIds });
   }
 
   async loadImports(): Promise<ImportRecord[]> {

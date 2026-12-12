@@ -109,3 +109,13 @@ select {
 .import-table .own-row th { color: var(--accent); }
 .cell { width: 72px; font: inherit; font-size: 0.75rem; padding: 4px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
 .cell.invalid { border-color: #d9a400; background: rgba(217, 164, 0, 0.12); }
+
+.big { font-size: 1.8rem; font-weight: 700; margin: 4px 0; }
+.rest { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 4px; }
+.rest li { color: var(--muted); }
+.week-head { align-items: center; justify-content: space-between; }
+.week-list { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; }
+.week-list li { display: grid; grid-template-columns: 84px 1fr; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.week-day { color: var(--muted); }
+.colleagues { grid-column: 2; font-size: 0.8rem; color: var(--muted); }
+.history { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 4px; font-size: 0.9rem; }
