@@ -11,7 +11,7 @@ const fake = (index: number): Employee => ({
 
 describe('employeeLabel (FR-001)', () => {
   it('formats as Full name (match.hours)', () => {
-    expect(employeeLabel(fake(1))).toBe('Person 1 (match1.30)');
-    expect(employeeLabel(fake(2))).toBe('Person 2 (match2.40)');
+    expect(employeeLabel(fake(1))).toBe('Person 1 (Match1.30)');
+    expect(employeeLabel(fake(2))).toBe('Person 2 (Match2.40)');
   });
 });

@@ -54,15 +54,3 @@ export function validateRoster(value: unknown): { entries: RosterEntry[]; errors
   }
   return { entries: errors.length ? [] : entries, errors };
 }
-
-export async function readRosterFile(file: File): Promise<RosterEntry[]> {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(await file.text());
-  } catch {
-    throw new Error('Il file non è JSON valido');
-  }
-  const { entries, errors } = validateRoster(parsed);
-  if (errors.length) throw new Error(errors.join('; '));
-  return entries;
-}
