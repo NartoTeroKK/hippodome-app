@@ -9,6 +9,7 @@ import Card from '../components/Card';
 import SegmentedControl from '../components/SegmentedControl';
 import { allCells, cellsFor } from './cells';
 import { cellLine, shortDay } from './format';
+import { dedupeHistory } from './history';
 
 type Props = {
   employees: Employee[];
@@ -82,10 +83,7 @@ export default function WeekView({ employees, imports, selectedId, now }: Props)
       <h3>Storico</h3>
       <ul className="history">
         {imports.length === 0 && <li className="muted">Nessun import</li>}
-        {[...imports]
-          .sort((a, b) => b.firstDate.localeCompare(a.firstDate))
-          .filter((item, index, arr) => arr.findIndex((o) => o.firstDate === item.firstDate && o.lastDate === item.lastDate) === index)
-          .map((item) => (
+        {dedupeHistory(imports).map((item) => (
             <li key={item.id}>
               {shortDay(item.firstDate)} → {shortDay(item.lastDate)}
             </li>
