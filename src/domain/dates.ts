@@ -60,3 +60,37 @@ export function startOfWeek(date: Date): Date {
 export function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
+
+const MONTHS: Record<string, number> = {
+  gen: 1, feb: 2, mar: 3, apr: 4, mag: 5, giu: 6,
+  lug: 7, ago: 8, set: 9, ott: 10, nov: 11, dic: 12,
+};
+
+/** `26-ott`, `26 ott`, `26/10`, `01-nov`, `26Ott-01Nov` → day/month. */
+export function parseDayMonth(text: string): DayMonth | null {
+  const folded = text
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+
+  const numeric = /^(\d{1,2})\s*[/.]\s*(\d{1,2})$/.exec(folded);
+  if (numeric) {
+    const day = Number(numeric[1]);
+    const month = Number(numeric[2]);
+    if (day >= 1 && day <= 31 && month >= 1 && month <= 12) return { day, month };
+    return null;
+  }
+
+  const named = /^(\d{1,2})\s*[-.]?\s*([a-z]{3})/.exec(folded);
+  if (named && MONTHS[named[2]]) {
+    const day = Number(named[1]);
+    if (day >= 1 && day <= 31) return { day, month: MONTHS[named[2]] };
+  }
+  return null;
+}
+
+/** The seven ISO dates of a Mon–Sun week. */
+export function datesForWeek(monday: Date): string[] {
+  return Array.from({ length: 7 }, (_, index) => toIsoDate(addDays(monday, index)));
+}

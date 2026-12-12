@@ -188,7 +188,8 @@
         let rw = Math.max(8, Math.round((REC_HEIGHT * cw) / ch));
         let rh = REC_HEIGHT;
         if (rw > REC_MAX_WIDTH) {
-          rh = Math.max(16, Math.round(REC_HEIGHT * (REC_MAX_WIDTH / rw)));
+          // Keep REC_HEIGHT: the recognition model expects 48 px. Squeezing
+          // the height (as the spike did) breaks very wide merged boxes.
           rw = REC_MAX_WIDTH;
         }
         const crop = new Uint8Array(cw * ch * 3);

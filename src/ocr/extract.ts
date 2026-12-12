@@ -5,6 +5,8 @@
  * token goes to the nearest cell, and times are paired on the same text line.
  * A cell with a single time is `unread`, never a guessed shift (AC-020).
  */
+import { nearestYear, parseDayMonth } from '../domain/dates';
+
 export type Point = [number, number];
 export type Token = { box: Point[]; text: string; score?: number };
 export type CellKind = 'shift' | 'word' | 'unread' | 'empty';
@@ -362,4 +364,27 @@ function mostCommon(candidates: Candidate[]): Candidate {
     counts.set(candidate.value, { count: (entry?.count ?? 0) + 1, candidate });
   }
   return [...counts.values()].sort((a, b) => b.count - a.count)[0].candidate;
+}
+
+const centerXOf = (box: Point[]) => box.reduce((sum, p) => sum + p[0], 0) / box.length;
+const centerYOf = (box: Point[]) => box.reduce((sum, p) => sum + p[1], 0) / box.length;
+
+export class MissingDatesError extends Error {
+  constructor() {
+    super('date della settimana non trovate');
+    this.name = 'MissingDatesError';
+  }
+}
+
+/**
+ * The sheet prints a date row above the day headers (`26-ott` … `01-nov`).
+ * The leftmost date above the headers is the Monday of the imported week.
+ */
+export function findWeekStart(tokens: Token[], headerY: number, now: Date): Date {
+  const candidates = tokens
+    .map((token) => ({ parsed: parseDayMonth(token.text), x: centerXOf(token.box), y: centerYOf(token.box) }))
+    .filter((c) => c.parsed && c.y < headerY - 5)
+    .sort((a, b) => a.x - b.x);
+  if (!candidates.length) throw new MissingDatesError();
+  return nearestYear(candidates[0].parsed!, now);
 }

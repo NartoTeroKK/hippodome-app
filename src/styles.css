@@ -100,3 +100,12 @@ select {
 .file { display: grid; gap: 8px; }
 .file input { font: inherit; }
 .file span { font-weight: 600; }
+
+.import-scroll { overflow-x: auto; margin: 12px 0; }
+.import-table { border-collapse: collapse; font-size: 0.75rem; min-width: 640px; }
+.import-table th, .import-table td { border: 1px solid var(--line); padding: 4px; }
+.import-table thead th { position: sticky; top: 0; background: var(--card); }
+.import-table tbody th { text-align: left; white-space: nowrap; position: sticky; left: 0; background: var(--card); }
+.import-table .own-row th { color: var(--accent); }
+.cell { width: 72px; font: inherit; font-size: 0.75rem; padding: 4px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.cell.invalid { border-color: #d9a400; background: rgba(217, 164, 0, 0.12); }

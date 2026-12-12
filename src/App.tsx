@@ -5,8 +5,9 @@ import { employeeLabel } from './ui/employees';
 import Onboarding from './ui/onboarding/Onboarding';
 import RosterSetup from './ui/roster/RosterSetup';
 import ExportPanel from './ui/export/ExportPanel';
+import ImportFlow from './ui/import/ImportFlow';
 
-type View = 'home' | 'settings';
+type View = 'home' | 'settings' | 'import';
 
 export default function App() {
   const [employees, setEmployees] = useState<Employee[] | undefined>(undefined);
@@ -15,6 +16,13 @@ export default function App() {
   const [importsCount, setImportsCount] = useState(0);
   const [view, setView] = useState<View>('home');
   const [error, setError] = useState<string | null>(null);
+
+  async function refresh() {
+    const snapshot = await storage().getSnapshot();
+    setEmployees(snapshot.employees);
+    setLastExportAt(snapshot.lastExportAt);
+    setImportsCount(snapshot.imports.length);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -77,17 +85,26 @@ export default function App() {
 
       {error && <p className="error">{error}</p>}
 
-      {view === 'home' ? (
+      {view === 'import' ? (
+        <ImportFlow
+          employees={employees}
+          selectedId={selection}
+          onCancel={() => setView('home')}
+          onSaved={async () => {
+            await refresh();
+            setView('home');
+          }}
+        />
+      ) : view === 'home' ? (
         <>
           <section className="card">
             <h2>Prossimo turno</h2>
             <p className="placeholder">
-              {importsCount ? 'Turni salvati · vista in arrivo' : 'Nessun turno importato'}
+              {importsCount ? `${importsCount} import salvati` : 'Nessun turno importato'}
             </p>
-            <button type="button" className="primary" disabled>
+            <button type="button" className="primary" onClick={() => setView('import')}>
               Importa turni
             </button>
-            <p className="muted">L'import arriva con il flusso T-08.</p>
           </section>
           <nav className="row">
             <button type="button" onClick={() => setView('settings')}>
@@ -121,7 +138,7 @@ export default function App() {
         </>
       )}
 
-      <footer className="muted">Scaffold T-05/T-07/T-12 · offline-ready</footer>
+      <footer className="muted">Scaffold T-05/T-07/T-08/T-12 · offline-ready</footer>
     </main>
   );
 }
