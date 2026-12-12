@@ -1,0 +1,102 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f6f7fb;
+  --fg: #14161c;
+  --muted: #5b6170;
+  --card: #ffffff;
+  --line: #e2e5ee;
+  --accent: #1f6feb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1020;
+    --fg: #eef1f8;
+    --muted: #9aa3b5;
+    --card: #151b2e;
+    --line: #26304a;
+    --accent: #5b9dff;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.45 -apple-system, system-ui, sans-serif;
+  min-height: 100dvh;
+}
+
+.shell {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+  display: grid;
+  gap: 16px;
+}
+
+h1 { font-size: 1.6rem; margin: 0; }
+h2 { font-size: 1rem; margin: 0 0 8px; }
+header { padding-top: env(safe-area-inset-top); }
+.muted { color: var(--muted); font-size: 0.85rem; margin: 4px 0 0; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+}
+
+.placeholder { color: var(--muted); margin: 0 0 12px; }
+
+button {
+  font: inherit;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  padding: 10px 14px;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button:disabled { opacity: 0.55; }
+
+.employees { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.employees li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.employees li:last-child { border-bottom: none; }
+
+footer { text-align: center; padding-top: 8px; }
+
+select {
+  font: inherit;
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.employee {
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 12px 4px;
+}
+.employees li:last-child .employee { border-bottom: none; }
+
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.notice {
+  border: 1px solid #d9a400;
+  background: rgba(217, 164, 0, 0.12);
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 0.9rem;
+}
+.error { color: #b3261e; font-size: 0.9rem; }
+
+.file { display: grid; gap: 8px; }
+.file input { font: inherit; }
+.file span { font-weight: 600; }

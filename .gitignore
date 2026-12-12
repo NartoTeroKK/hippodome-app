@@ -1,0 +1,21 @@
+# Restricted Hippodome Company material — never commit/push roster photos
+/images/
+.tmp/
+
+# Secrets / API keys — never commit/push
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets/
+
+# Private project docs — not for the public app repo
+SPEC.md
+PLAN.md
+AGENTS.md
+
+# App build
+node_modules/
+/dist/
+.vite/
