@@ -35,7 +35,7 @@ Every box must pass or be explicitly waived by the owner.
 - [ ] System font stack; safe-area insets on fixed bars (`env(safe-area-inset-*)`)
 - [ ] Build passes incl. payload budget; bundle size not grown by deps without approval
 
-## Redesign lane only (adapted from design-taste-frontend)
+## Redesign lane (internal method; pre-flight originally adapted from design-taste-frontend, uninstalled F9 2026-12-13)
 - [ ] Before-screenshots captured for each redesigned screen
 - [ ] After-screenshots at 375 / 768 / 1024 compared against before
 - [ ] Behavior preserved: same actions, same data, same copy intent

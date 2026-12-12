@@ -106,5 +106,5 @@ with its own approval.
 After every batch: `npm run build` (tsc + vite + SW + payload) and
 `npm test`. Visual pass at 375/768/1024 (+1440) in light and dark using
 `frontend-suite/references/qa-checklist.md`. Redesign audits follow the
-`design-taste-frontend` review lane (before/after screenshots, defect list
-by impact) per the router skill.
+router's internal review lane (before/after screenshots via
+`dev/visual-review.html`, defect list by impact) per the router skill.

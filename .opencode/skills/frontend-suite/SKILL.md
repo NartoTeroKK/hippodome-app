@@ -2,9 +2,8 @@
 name: frontend-suite
 description: >
   Generic frontend suite router: composes installed upstream baseline skills
-  (frontend-design, apple-design, vercel-react-best-practices, ui-ux-pro-max,
-  design-taste-frontend for redesign/review only) plus offline-first overrides
-  for PWA/Vite apps. Use proactively when designing, building, redesigning,
+  (frontend-design, apple-design, vercel-react-best-practices, ui-ux-pro-max)
+  plus offline-first overrides for PWA/Vite apps. Use proactively when designing, building, redesigning,
   reviewing or fixing any web UI, design system, responsive layout, or React
   components. Load this first, then only the baseline skill(s) it routes to.
 ---
@@ -27,17 +26,32 @@ All under `~/.agents/skills/` (installed via `npx skills add ... -g`):
 | `apple-design` (emilkowalski) | 376K | Motion feel, feedback latency, interruptible transitions, translucency/depth, reduced-motion, restraint | Pulling in a motion/spring library by default |
 | `vercel-react-best-practices` | 984K | React component patterns, bundle/render performance (client rules) | Next.js/server rules in a Vite SPA (ignore `server-`/`async-` waterfall rules that don't apply) |
 | `ui-ux-pro-max` | 508K | Palette/style/guideline lookups (`scripts/search.py`), priority QA checklist (a11y → touch → responsive → forms → navigation) | Bulk-generating aesthetics blind; hero/landing-page patterns for app screens |
-| `design-taste-frontend` | 896K | **Redesign/review lane only**: audit existing screens, 3-width screenshots, pre-flight checklist, before/after | Driving build aesthetics; landing-page composition; running its gate hooks/scripts without separate approval (audit: Agent Trust Hub FAIL, Snyk WARN) |
-
 Update path: `npx skills check` / `npx skills update` — never hand-edit
 installed upstream skills; adapt via this router and the app skill instead.
+
+**Cadence (F11, 2026-12-13): on-demand** — run `npx skills check` (and update
+if available) at the start of any new frontend task; record the outcome here
+or in the session context. No calendar cadence.
+
+**Suite decisions (2026-12-13):**
+- F9: `design-taste-frontend` **uninstalled** (failed trust audit, executable
+  gate hooks, over-broad trigger, landing-page scope). Its useful review
+  method — audit existing screens, 3-width screenshots, before/after,
+  pre-flight checklist — was distilled into this router,
+  `references/qa-checklist.md`, and `dev/visual-review.html`. Reinstall only
+  via `npx skills add https://github.com/leonxlnx/taste-skill --skill design-taste-frontend -g`
+  with explicit owner approval.
+- F10: global promotion of this router **deferred** until a second project
+  needs frontend work; until then this repo's `.opencode/skills/frontend-suite`
+  is the single source of truth.
 
 ## Routing by stage
 
 1. **Layout/wireframe** → `frontend-design` (ground in subject matter, confirm
    direction with user) + breakpoints below. If the task is a *redesign or
-   review of an existing UI*, first run the `design-taste-frontend` audit lane:
-   inspect current screens, capture before-screenshots, list defects by impact.
+   review of an existing UI*, first run the internal review lane (see QA
+   checklist + `dev/visual-review.html`): inspect current screens, capture
+   before-screenshots, list defects by impact.
 2. **Theme/tokens** → `frontend-design` + `ui-ux-pro-max` palette queries.
    Tokens are CSS custom properties with semantic names (`--bg`, `--fg`,
    `--accent`, `--surface`, `--line`, `--danger`...), light + dark via
@@ -52,8 +66,8 @@ installed upstream skills; adapt via this router and the app skill instead.
 5. **Screens** → app skill rules + `ui-ux-pro-max` rules for the screen type
    (forms, navigation ≤5 items, bottom nav on mobile, tables/cards).
 6. **Audit/QA** → `ui-ux-pro-max` priority checklist (see
-   `references/qa-checklist.md`) + `design-taste-frontend` pre-flight ideas
-   for redesigns (contrast, wrapping, edges, motion justification).
+   `references/qa-checklist.md`) + internal redesign pre-flight (contrast,
+   wrapping, edges, motion justification; harness screenshots at 3 widths).
 
 ## Binding offline overrides (win over every baseline)
 

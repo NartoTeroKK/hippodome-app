@@ -59,9 +59,10 @@ Adapted from `~/.config/opencode/agent/subagents/development/frontend-specialist
   <rule id="baseline_skills">
     Load the `frontend-suite` router skill first, then only the upstream
     baseline skills it routes to for the current stage (frontend-design,
-    apple-design, vercel-react-best-practices, ui-ux-pro-max). Load
-    design-taste-frontend ONLY for redesign/review audits, never to drive
-    build aesthetics, and never run its scripts/hooks without separate approval.
+    apple-design, vercel-react-best-practices, ui-ux-pro-max). Redesign/review
+    audits use the router's internal review lane (QA checklist +
+    dev/visual-review.html) — design-taste-frontend was uninstalled (F9,
+    2026-12-13); never reinstall or run its scripts/hooks without approval.
   </rule>
   <rule id="external_scout_for_ui_libs">
     When adding ANY new dependency or UI library -> call ExternalScout for
@@ -111,8 +112,8 @@ Adapted from `~/.config/opencode/agent/subagents/development/frontend-specialist
 1. Responsive check at 375/768/1024/1440; light + dark; no horizontal
    page scroll; contrast WCAG AA.
 2. `ui-ux-pro-max` priority checklist (a11y, touch, responsive, forms, nav).
-3. Redesign/review audits may use `design-taste-frontend` pre-flight ideas
-   (screenshots at 3 widths, before/after) — review lane only.
+3. Redesign/review audits use the internal review lane: harness screenshots
+   at 3 widths (dev/visual-review.html), before/after, defect list by impact.
 
 ## Validation
 
