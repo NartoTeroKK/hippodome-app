@@ -25,6 +25,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
   const [dates, setDates] = useState<string[] | null>(null);
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [ocrMs, setOcrMs] = useState<number | null>(null);
+  const [totalMs, setTotalMs] = useState<number | null>(null);
   const [overlaps, setOverlaps] = useState<ImportRange[]>([]);
 
   const selected = employees.find((employee) => employee.id === selectedId);
@@ -41,6 +42,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
   const result = useMemo(() => finalizeCells(cells, selectedId), [cells, selectedId]);
 
   async function run(file: File) {
+    const pickedAt = performance.now();
     setStage('ocr');
     setError(null);
     setTexts({});
@@ -71,6 +73,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
       const imports = await storage().loadImports();
       const saved = imports.filter((item): item is typeof item & { id: number } => item.id !== undefined);
       setOverlaps(overlappedImports(saved, week[0], week[6]));
+      setTotalMs(Math.round(performance.now() - pickedAt));
       setDates(week);
       setTexts(next);
       setStage('preview');
@@ -130,6 +133,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
           Controlla e correggi. I turni di {selected ? employeeLabel(selected) : selectedId} devono essere
           completi; le altre righe incomplete vengono salvate come «non letto».
           {ocrMs !== null && ` OCR ${(ocrMs / 1000).toFixed(1)} s.`}
+          {totalMs !== null && ` Totale foto→anteprima ${(totalMs / 1000).toFixed(1)} s.`}
         </p>
 
         {overlaps.length > 0 && (
