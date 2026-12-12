@@ -5,6 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Hippodome — i tuoi turni di lavoro sul telefono, offline. Importa la foto del foglio turni e consulta prossimo turno, settimana, ferie e colleghi." />
     <meta name="theme-color" content="#0b1020" />
+    <script>
+      // Pre-paint theme resolution (must mirror src/ui/theme.ts): stored
+      // preference wins, otherwise follow the OS. Avoids light/dark flash.
+      try {
+        var t = localStorage.getItem('hippodome-theme');
+        var dark = t === 'dark' || (t !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (e) { document.documentElement.dataset.theme = 'light'; }
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="./manifest.webmanifest" />

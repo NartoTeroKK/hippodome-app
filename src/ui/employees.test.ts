@@ -9,9 +9,9 @@ const fake = (index: number): Employee => ({
   weeklyHours: index % 2 ? 30 : 40,
 });
 
-describe('employeeLabel (FR-001)', () => {
-  it('formats as Full name (match.hours)', () => {
-    expect(employeeLabel(fake(1))).toBe('Person 1 (Match1.30)');
-    expect(employeeLabel(fake(2))).toBe('Person 2 (Match2.40)');
+describe('employeeLabel (owner decision 2026-12-13)', () => {
+  it('shows only the real name, no nickname.suffix', () => {
+    expect(employeeLabel(fake(1))).toBe('Person 1');
+    expect(employeeLabel(fake(2))).toBe('Person 2');
   });
 });

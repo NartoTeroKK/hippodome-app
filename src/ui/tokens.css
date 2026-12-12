@@ -13,15 +13,22 @@
   --fg: oklch(0.21 0.01 286);
   --muted: oklch(0.47 0.012 286);
   --line: oklch(0.885 0.006 286);
-  --accent: oklch(0.52 0.19 262);
+  /* Primary = Hippodome brand navy (logo blue), owner decision 2026-12-13 */
+  --accent: oklch(0.32 0.07 255);
   --accent-fg: oklch(1 0 0);
-  --accent-soft: oklch(0.52 0.19 262 / 0.12);
+  --accent-soft: oklch(0.32 0.07 255 / 0.12);
+  /* Second accent (teal): non-shift values (Riposo/Ferie/…) vs blue shifts */
+  --accent-2: oklch(0.52 0.12 172);
+  --accent-2-fg: oklch(1 0 0);
+  --accent-2-soft: oklch(0.52 0.12 172 / 0.14);
+  /* Brand gold: logo fills/marks only (never small text — fails AA on light) */
+  --accent-gold: oklch(0.78 0.16 82);
   --warn: oklch(0.62 0.14 75);
   --warn-soft: oklch(0.62 0.14 75 / 0.14);
   --danger: oklch(0.52 0.2 27);
   --danger-soft: oklch(0.52 0.2 27 / 0.1);
   --success: oklch(0.55 0.14 155);
-  --ring: oklch(0.52 0.19 262);
+  --ring: oklch(0.32 0.07 255);
 
   /* Backwards-compatible aliases for not-yet-restyled screens */
   --card: var(--surface);
@@ -64,26 +71,35 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: oklch(0.16 0.01 264);
-    --surface: oklch(0.215 0.012 264);
-    --surface-2: oklch(0.26 0.014 264);
-    --fg: oklch(0.93 0.005 264);
-    --muted: oklch(0.68 0.012 264);
-    --line: oklch(0.31 0.014 264);
-    --accent: oklch(0.68 0.15 262);
-    --accent-fg: oklch(0.14 0.02 264);
-    --accent-soft: oklch(0.68 0.15 262 / 0.18);
-    --warn: oklch(0.78 0.13 80);
-    --warn-soft: oklch(0.78 0.13 80 / 0.16);
-    --danger: oklch(0.7 0.17 25);
-    --danger-soft: oklch(0.7 0.17 25 / 0.14);
-    --success: oklch(0.72 0.13 158);
-    --ring: oklch(0.68 0.15 262);
-    --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.3);
-    --shadow: 0 2px 10px hsl(0 0% 0% / 0.35);
-  }
+/*
+ * Dark scheme is activated by JS-resolved data-theme (ui/theme.ts +
+ * pre-paint inline script in index.html), so the user's Sistema/Chiaro/Scuro
+ * choice overrides the OS. Keep these values in sync with any manual edits.
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: oklch(0.16 0.01 264);
+  --surface: oklch(0.215 0.012 264);
+  --surface-2: oklch(0.26 0.014 264);
+  --fg: oklch(0.93 0.005 264);
+  --muted: oklch(0.68 0.012 264);
+  --line: oklch(0.31 0.014 264);
+  /* Dark primary = lightened brand blue (navy itself would vanish on dark) */
+  --accent: oklch(0.7 0.09 255);
+  --accent-fg: oklch(0.16 0.03 255);
+  --accent-soft: oklch(0.7 0.09 255 / 0.18);
+  --accent-2: oklch(0.75 0.11 172);
+  --accent-2-fg: oklch(0.16 0.02 172);
+  --accent-2-soft: oklch(0.75 0.11 172 / 0.18);
+  --accent-gold: oklch(0.78 0.16 82);
+  --warn: oklch(0.78 0.13 80);
+  --warn-soft: oklch(0.78 0.13 80 / 0.16);
+  --danger: oklch(0.7 0.17 25);
+  --danger-soft: oklch(0.7 0.17 25 / 0.14);
+  --success: oklch(0.72 0.13 158);
+  --ring: oklch(0.7 0.09 255);
+  --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.3);
+  --shadow: 0 2px 10px hsl(0 0% 0% / 0.35);
 }
 
 /* Wider shell on larger screens (mobile-first: base = phone) */

@@ -54,8 +54,9 @@ or in the session context. No calendar cadence.
    before-screenshots, list defects by impact.
 2. **Theme/tokens** → `frontend-design` + `ui-ux-pro-max` palette queries.
    Tokens are CSS custom properties with semantic names (`--bg`, `--fg`,
-   `--accent`, `--surface`, `--line`, `--danger`...), light + dark via
-   `prefers-color-scheme`. No hardcoded colors in components.
+   `--accent`, `--surface`, `--line`, `--danger`...), light + dark resolved
+   to a `data-theme` attribute (user preference may override the OS; resolve
+   pre-paint to avoid flash). No hardcoded colors in components.
 3. **Primitives/components** → `vercel-react-best-practices` (client/bundle
    rules) + `apple-design` for interaction feel. Small focused components
    (<100 lines), explicit props, composition over prop drilling.

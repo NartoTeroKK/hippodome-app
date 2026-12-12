@@ -112,16 +112,20 @@
 
 .hero-card { border-radius: var(--radius-lg); padding: var(--space-5) var(--space-4); }
 .hero-kicker { color: var(--accent); font-weight: 700; font-size: var(--text-small); text-transform: uppercase; letter-spacing: 0.06em; margin: 0; }
+.hero-subhead { font-weight: 700; font-size: var(--text-small); margin: var(--space-5) 0 var(--space-1); }
+.hero-rest { margin: var(--space-3) 0 0; font-size: var(--text-small); color: var(--muted); }
 
-.day-card { padding: var(--space-3) var(--space-4); }
-/* Mobile list rows: today = left accent bar only (no card box artifact) */
-.day-card-today { box-shadow: inset 3px 0 0 var(--accent); }
-
-@media (min-width: 768px) {
-  .week-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
-  .week-grid .day-card { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
-  .week-grid .day-card-today { border-color: var(--accent); box-shadow: var(--shadow-sm); }
+/* Non-shift values (Riposo/Ferie/…) — second accent, always paired with text */
+.chip {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: baseline;
 }
+.chip-rest { background: var(--accent-2-soft); color: var(--accent-2); }
 
 /* Photo picker: full-width primary-styled label over the native file input */
 .file-picker {
@@ -141,3 +145,36 @@
 .file-picker:active { filter: brightness(1.1); }
 .file-picker input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .file-picker:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* Calendar (Settimana/Mese): strip + month grid + day detail */
+.cal-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--space-1); margin-top: var(--space-3); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--space-1); }
+.cal-weekdays {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--space-1);
+  margin-top: var(--space-3); text-align: center;
+  color: var(--muted); font-size: var(--text-caption); font-weight: 600;
+}
+.cal-cell {
+  min-height: 3.5rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  padding: var(--space-1) 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+.cal-strip .cal-cell { min-height: 4.25rem; padding-top: var(--space-2); padding-bottom: var(--space-2); }
+.cal-weekday { font-size: var(--text-caption); font-weight: 600; color: var(--muted); text-transform: uppercase; }
+.cal-daynum { font-size: var(--text-small); font-weight: 700; line-height: 1.2; }
+.cal-mini { font-size: 0.625rem; line-height: 1.25; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cal-mini-rest { color: var(--accent-2); font-weight: 700; }
+.cal-today { border-color: var(--accent); }
+.cal-today .cal-daynum { color: var(--accent); }
+.cal-selected { background: var(--accent-soft); border-color: var(--accent); }
+.cal-blank { min-height: 3.5rem; }
+.detail-value { font-size: 1.5rem; font-weight: 700; line-height: 1.2; margin: var(--space-1) 0; overflow-wrap: anywhere; }
+
+/* Brand lockup (logo placement: header mark, first-run splash, settings footer) */
+.logo-gold { fill: var(--accent-gold); }
+.brand-lockup { display: flex; align-items: center; gap: var(--space-2); color: var(--fg); }
+.logo-splash { display: block; margin: 0 auto var(--space-2); color: var(--fg); }
+.footer-brand { display: flex; flex-direction: column; align-items: center; margin-bottom: var(--space-1); color: var(--fg); }

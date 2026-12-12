@@ -19,27 +19,36 @@ Repo rules: `AGENTS.md`.
 ## Locked direction (owner, 2026-12-12)
 
 - Native iOS-like, minimal, mobile-first. Reference device: iPhone
-  (SPEC: iPhone 14). Light + dark both first-class (`prefers-color-scheme`).
+  (SPEC: iPhone 14). Light + dark both first-class, user-selectable in
+  Impostazioni (`Sistema/Chiaro/Scuro`, persisted in localStorage, resolved
+  pre-paint to `data-theme` — overrides the OS; see `src/ui/theme.ts`).
 - Styling: CSS custom-property tokens, zero new dependencies, system fonts.
 - One screen = one job. The next shift is the hero of Home — visible in
   seconds, one-handed, offline.
+- Names: show the real name only (never `Name (Nick.hours)`) in every
+  surface — header, selects, onboarding, colleagues, import rows.
+- Brand logo (`LogoMark`): 30px mark in the app header, ~56px splash on
+  first-run screens (RosterSetup/Onboarding), small mark over the privacy
+  footer in Impostazioni, PWA icon = gold arch on brand navy. Never in the
+  tab bar or hero card. Privacy footer ("Nessun dato lascia il telefono")
+  appears **only** in Impostazioni.
 
 ## Screen map (presentation rules per screen)
 
 | Screen | Entry condition | Presentation rules |
 |---|---|---|
 | `RosterSetup` | No roster in storage | Calm single card: password field (visible label), primary unlock button (≥44px), reassurance copy "la password non viene salvata", error inline under the form. No keyboard tricks needed. |
-| `Onboarding` | Roster present, no selection | Large employee rows (full-width tap targets, name + nickname.suffix), clear "Chi sei?" heading, footer privacy line. Rows must be obviously tappable. |
-| `Home` | Selection exists | **Hero card = current/next shift** (big time range, day + stato). Rest days (Riposo/Ferie/...) listed compactly below. Empty state = explicit CTA "Importa turni", not a dead placeholder. Primary action row: Importa (primary) / Settimana / Impostazioni. |
-| `Week` | From Home nav | Day cards/list: weekday+date, own shift emphasized, colleagues ("con ...") as muted secondary line, non-shift values as text badges — never blank. Week ⇄ fortnight segmented control. Prev/next week buttons ≥44px with aria-labels. History = compact list at bottom. |
+| `Onboarding` | Roster present, no selection | Large employee rows (full-width tap targets, real name only), clear "Chi sei?" heading. Rows must be obviously tappable. |
+| `Home` | Selection exists | **Hero card = current/next shift** (big time range, day + stato), then "Prossimi giorni" (next 2 calendar days) and a "Prossimo riposo" line when the next non-shift day falls outside them. Empty state = explicit CTA "Importa turni", not a dead placeholder. |
+| `Calendar` | From tab bar | Mobile calendar, segmented `Settimana/Mese` (no Quindicina). Week = 7-cell strip; Month = Monday-first 7-column grid; both show mini shift (`7–14`) or non-shift text per cell (teal for rest), today marked, tapped day = `aria-pressed`. Detail card below: full times or rest chip + colleagues ("con ..."). ‹ › paging (week/month) ≥44px with aria-labels. History = compact deduped list in the detail card. Never blank a loaded day. |
 | `Import` (idle/ocr/preview) | From Home nav | See import pattern below. Progress state must say the model runs on-device and not to close the page. |
 | `Settings` + `ExportPanel` | From Home nav | Grouped cards: "Chi sei" select (full-width, ≥44px), Backup card with warning notice when export is stale/never, last-export timestamp, export button disabled-state explained ("Nessun dato da esportare"). |
 
-Navigation model: header (app name + selected employee) + bottom tab bar
-on mobile (Turni / Settimana / Importa / Impostazioni) with safe-area
-padding; same destinations remain reachable on larger screens. Back actions
-are text buttons with clear labels ("Torna ai turni"), never bare arrows
-without context — bare ‹ › arrows are allowed only inside Week paging.
+Navigation model: header (brand lockup + selected employee real name) +
+bottom tab bar on mobile (Turni / Calendario / Importa / Impostazioni) with
+safe-area padding; same destinations remain reachable on larger screens.
+Back actions are text buttons with clear labels ("Torna ai turni"), never
+bare arrows without context — bare ‹ › arrows only inside Calendar paging.
 Icon-only controls always get `aria-label`.
 
 ## Shift-cell visual semantics (SPEC FR-001…008, ASM-004)
@@ -49,7 +58,8 @@ Icon-only controls always get `aria-label`.
   `Riposo`, `Ferie`, `Rol`, `Corso`, future codes). **Never coerce non-shift
   values into times, never blank them.**
 - Visual hierarchy: own shift = strongest (hero/badge accent); colleagues
-  = muted contextual line; rest/leave/non-shift = neutral text, always readable.
+  = muted contextual line; rest/leave/non-shift = teal (`--accent-2`) chip
+  or teal mini-label, always paired with its text, always readable.
 - Icon/badge meaning must never rely on color alone: pair color with text.
 - Italian copy everywhere; day/month formatting via existing formatters
   (`src/ui/views/format.ts`) — do not invent new date formats in views.
@@ -84,11 +94,14 @@ Icon-only controls always get `aria-label`.
 
 Semantic CSS custom properties in `src/ui/tokens.css` (single source; no
 raw hex/spacing literals in components):
-`--bg --surface --fg --muted --line --accent --accent-fg --warn --danger
---radius-* --space-* --font-* --shadow-*`, each with a dark variant.
-Accent keeps the existing familiar blue family (existing `--accent`
-`#1f6feb` light / `#5b9dff` dark) re-expressed as tokens — continuity over
-novelty; `frontend-design` supplies type-scale discipline, not a rebrand.
+`--bg --surface --fg --muted --line --accent --accent-fg --accent-2
+--accent-gold --warn --danger --radius-* --space-* --font-* --shadow-*`,
+each with a dark variant activated by `:root[data-theme='dark']`.
+Palette roles (owner, 2026-12-13): `--accent` = Hippodome brand navy (light)
+darkened steel-blue tint (dark); `--accent-2` = teal for non-shift values;
+`--accent-gold` = brand gold for logo fills/marks only, never small text
+(fails AA on light). All text pairs measured ≥4.5:1 in both schemes.
+`frontend-design` supplies type-scale discipline, not a rebrand.
 Primitives live in `src/ui/components/` (Button, Card, Field, Banner,
 Skeleton, SegmentedControl, TabBar...) and screens compose them; prefer
 extending a primitive over adding screen-local one-off styles.

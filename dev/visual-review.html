@@ -33,7 +33,7 @@
     <div class="sep"></div>
     <div class="group" role="group" aria-label="Screen">
       <button data-tab="0" aria-pressed="true">Turni</button>
-      <button data-tab="1" aria-pressed="false">Settimana</button>
+      <button data-tab="1" aria-pressed="false">Calendario</button>
       <button data-tab="2" aria-pressed="false">Importa</button>
       <button data-tab="3" aria-pressed="false">Impostazioni</button>
     </div>
@@ -61,11 +61,20 @@ const HEIGHT = 760;
 let scheme = 'system';
 
 function applyTheme() {
-  const doc = frame.contentDocument;
-  if (!doc) return;
-  let st = doc.getElementById('review-theme');
-  if (!st) { st = doc.createElement('style'); st.id = 'review-theme'; doc.head.appendChild(st); }
-  st.textContent = scheme === 'light' ? LIGHT : scheme === 'dark' ? DARK : '';
+  // Drive the app's real theme system (src/ui/theme.ts): stored preference
+  // wins over OS, resolved pre-paint. Reload the frame to apply cleanly.
+  try {
+    if (scheme === 'system') frame.contentWindow.localStorage.removeItem('hippodome-theme');
+    else frame.contentWindow.localStorage.setItem('hippodome-theme', scheme);
+  } catch (e) { /* cross-origin or storage unavailable: fall back to injected vars */
+    const doc = frame.contentDocument;
+    if (!doc) return;
+    let st = doc.getElementById('review-theme');
+    if (!st) { st = doc.createElement('style'); st.id = 'review-theme'; doc.head.appendChild(st); }
+    st.textContent = scheme === 'light' ? LIGHT : scheme === 'dark' ? DARK : '';
+    return;
+  }
+  frame.contentWindow.location.reload();
 }
 
 function setWidth(w) {
@@ -95,7 +104,7 @@ for (const btn of document.querySelectorAll('[data-tab]')) {
   });
 }
 
-frame.addEventListener('load', () => { applyTheme(); setWidth(Number(document.querySelector('[data-width][aria-pressed="true"]').dataset.width)); });
+frame.addEventListener('load', () => { setWidth(Number(document.querySelector('[data-width][aria-pressed="true"]').dataset.width)); });
 setWidth(375);
 window.addEventListener('resize', () => setWidth(Number(document.querySelector('[data-width][aria-pressed="true"]').dataset.width)));
 </script>

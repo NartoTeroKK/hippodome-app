@@ -6,6 +6,7 @@ import Banner from '../components/Banner';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import Field from '../components/Field';
+import LogoMark from '../components/LogoMark';
 
 type Props = { onLoaded: (entries: RosterEntry[]) => void };
 
@@ -40,12 +41,13 @@ export default function RosterSetup({ onLoaded }: Props) {
   return (
     <main className="shell">
       <header className="app-header">
+        <LogoMark size={56} className="logo-splash" />
         <h1>Hippodome</h1>
         <p className="muted">Sblocca l'elenco del personale. La password si inserisce una sola volta.</p>
       </header>
-      <Card title="Password elenco">
+      <Card>
         <form onSubmit={unlock} className="file">
-          <Field label="Password" htmlFor="roster-password">
+          <Field label="Password elenco" htmlFor="roster-password">
             <input
               id="roster-password"
               type="password"
@@ -65,7 +67,6 @@ export default function RosterSetup({ onLoaded }: Props) {
         </p>
         {error && <Banner tone="error">{error}</Banner>}
       </Card>
-      <footer className="muted">Nessun dato lascia il telefono</footer>
     </main>
   );
 }

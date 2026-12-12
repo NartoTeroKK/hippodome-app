@@ -37,6 +37,9 @@ button, input, select, textarea { touch-action: manipulation; }
   gap: var(--space-4);
   align-content: start;
 }
+/* Grid children must be able to shrink below content size (import table) */
+.shell > * { min-width: 0; }
+
 /* Leave room for the fixed bottom tab bar (Batch 06 shell) */
 .shell.has-tabbar { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--space-6)); }
 
@@ -105,14 +108,14 @@ select { background: var(--bg); }
 
 .file { display: grid; gap: var(--space-2); }
 
-.import-scroll { overflow-x: auto; margin: var(--space-3) 0; border-radius: var(--radius-sm); }
+.import-scroll { overflow-x: auto; max-width: 100%; margin: var(--space-3) 0; border-radius: var(--radius-sm); }
 .import-table { border-collapse: collapse; font-size: var(--text-caption); min-width: 640px; }
 .import-table th, .import-table td { border: 1px solid var(--line); padding: var(--space-1); }
 .import-table thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
 .import-table tbody th { text-align: left; white-space: nowrap; position: sticky; left: 0; background: var(--surface); z-index: 1; }
 .import-table .own-row th { color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
 .import-table .own-row td { background: var(--accent-soft); }
-.cell { width: 4.5rem; min-height: var(--touch-min); font: inherit; font-size: var(--text-caption); padding: var(--space-1); border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+.cell { width: 5.375rem; min-height: var(--touch-min); font: inherit; font-size: var(--text-caption); font-variant-numeric: tabular-nums; padding: var(--space-1); border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
 .cell.invalid { border-color: var(--warn); background: var(--warn-soft); }
 
 .big { font-size: var(--text-hero); font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; margin: var(--space-1) 0; overflow-wrap: anywhere; }

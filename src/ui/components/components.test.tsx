@@ -79,10 +79,10 @@ describe('SegmentedControl', () => {
 
 describe('TabBar', () => {
   it('renders four destinations with exactly one current page', () => {
-    const html = renderToString(<TabBar active="week" onSelect={() => {}} />);
+    const html = renderToString(<TabBar active="calendar" onSelect={() => {}} />);
     expect(html).toContain('aria-label="Navigazione principale"');
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-    for (const label of ['Turni', 'Settimana', 'Importa', 'Impostazioni']) {
+    for (const label of ['Turni', 'Calendario', 'Importa', 'Impostazioni']) {
       expect(html).toContain(label);
     }
   });

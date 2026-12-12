@@ -3,6 +3,7 @@ import Banner from '../components/Banner';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import { cellLine, shortDay } from './format';
+import { upcomingFrom } from './upcoming';
 
 type Props = {
   cells: ShiftCell[];
@@ -10,8 +11,19 @@ type Props = {
   onImport?: () => void;
 };
 
+function CellValue({ cell }: { cell: ShiftCell }) {
+  if (cell.kind === 'word') {
+    return <span className="chip chip-rest">{cell.value}</span>;
+  }
+  return <>{cellLine(cell)}</>;
+}
+
 export default function HomeView({ cells, now, onImport }: Props) {
   const state = homeState(now, cells);
+  const upcoming = upcomingFrom(now, cells);
+  const restAlreadyListed = upcoming.nextRest
+    ? upcoming.nextDays.some((cell) => cell.date === upcoming.nextRest?.date)
+    : false;
 
   if (state.mode === 'current' || state.mode === 'next') {
     return (
@@ -22,14 +34,23 @@ export default function HomeView({ cells, now, onImport }: Props) {
           {shortDay(state.cell.date)}
           {state.mode === 'current' ? ' · in corso' : ''}
         </p>
-        {state.mode === 'next' && state.before.length > 0 && (
-          <ul className="rest">
-            {state.before.map((cell) => (
-              <li key={`${cell.date}-${cell.value}`}>
-                {shortDay(cell.date)} · {cell.value}
-              </li>
-            ))}
-          </ul>
+
+        {upcoming.nextDays.length > 0 && (
+          <>
+            <p className="hero-subhead">Prossimi giorni</p>
+            <ul className="rest">
+              {upcoming.nextDays.map((cell) => (
+                <li key={`${cell.date}-${cell.value}`}>
+                  {shortDay(cell.date)} · <CellValue cell={cell} />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {upcoming.nextRest && !restAlreadyListed && (
+          <p className="hero-rest">
+            Prossimo riposo: {shortDay(upcoming.nextRest.date)} · <CellValue cell={upcoming.nextRest} />
+          </p>
         )}
       </Card>
     );
@@ -41,7 +62,7 @@ export default function HomeView({ cells, now, onImport }: Props) {
         <ul className="rest">
           {state.days.map((cell) => (
             <li key={`${cell.date}-${cell.value}`}>
-              {shortDay(cell.date)} · {cell.value}
+              {shortDay(cell.date)} · <CellValue cell={cell} />
             </li>
           ))}
         </ul>

@@ -8,15 +8,17 @@ import RosterSetup from './ui/roster/RosterSetup';
 import ExportPanel from './ui/export/ExportPanel';
 import ImportFlow from './ui/import/ImportFlow';
 import HomeView from './ui/views/HomeView';
-import WeekView from './ui/views/WeekView';
+import CalendarView from './ui/views/CalendarView';
 import { cellsFor } from './ui/views/cells';
 import Banner from './ui/components/Banner';
 import Card from './ui/components/Card';
-import Field from './ui/components/Field';
 import LoadingState from './ui/components/LoadingState';
+import LogoMark from './ui/components/LogoMark';
+import SegmentedControl from './ui/components/SegmentedControl';
 import TabBar, { type TabId } from './ui/components/TabBar';
+import { parseThemePref, resolveTheme, THEME_STORAGE_KEY, type ThemePref } from './ui/theme';
 
-type View = 'home' | 'week' | 'settings' | 'import';
+type View = 'home' | 'calendar' | 'settings' | 'import';
 
 export default function App() {
   const [employees, setEmployees] = useState<Employee[] | undefined>(undefined);
@@ -25,6 +27,34 @@ export default function App() {
   const [lastExportAt, setLastExportAt] = useState<string | null>(null);
   const [view, setView] = useState<View>('home');
   const [error, setError] = useState<string | null>(null);
+  const [themePref, setThemePref] = useState<ThemePref>(() => {
+    try {
+      return parseThemePref(localStorage.getItem(THEME_STORAGE_KEY));
+    } catch {
+      return 'system';
+    }
+  });
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    function apply() {
+      const resolved = resolveTheme(themePref, mq.matches);
+      document.documentElement.dataset.theme = resolved;
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#101b2e' : '#f6f7fb');
+    }
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [themePref]);
+
+  function changeTheme(pref: ThemePref) {
+    setThemePref(pref);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, pref);
+    } catch {
+      // storage unavailable: choice applies for this session only
+    }
+  }
 
   async function refresh() {
     const snapshot = await storage().getSnapshot();
@@ -94,7 +124,10 @@ export default function App() {
     <>
       <main className="shell has-tabbar">
         <header className="app-header">
-          <h1>Hippodome</h1>
+          <span className="brand-lockup">
+            <LogoMark size={30} />
+            <h1>Hippodome</h1>
+          </span>
           <p className="muted">{selected ? employeeLabel(selected) : selection}</p>
         </header>
 
@@ -110,32 +143,52 @@ export default function App() {
               setView('home');
             }}
           />
-        ) : view === 'week' ? (
-          <WeekView employees={employees} imports={imports} selectedId={selection} now={clock.now()} />
+        ) : view === 'calendar' ? (
+          <CalendarView employees={employees} imports={imports} selectedId={selection} now={clock.now()} />
         ) : view === 'home' ? (
           <HomeView cells={ownCells} now={clock.now()} onImport={() => setView('import')} />
         ) : (
           <>
             <Card title="Chi sei">
-              <Field label="Dipendente" htmlFor="employee-select" hint="Il cambio è immediato e non richiede un nuovo import.">
-                <select id="employee-select" value={selection} onChange={(event) => void choose(event.target.value)}>
-                  {employees.map((employee) => (
-                    <option key={employee.id} value={employee.id}>
-                      {employeeLabel(employee)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <select id="employee-select" aria-label="Dipendente" value={selection} onChange={(event) => void choose(event.target.value)}>
+                {employees.map((employee) => (
+                  <option key={employee.id} value={employee.id}>
+                    {employeeLabel(employee)}
+                  </option>
+                ))}
+              </select>
+              <p className="field-hint" style={{ marginTop: 'var(--space-2)' }}>
+                Il cambio è immediato e non richiede un nuovo import.
+              </p>
+            </Card>
+            <Card title="Tema">
+              <SegmentedControl
+                label="Tema dell'app"
+                options={[
+                  { value: 'system', label: 'Sistema' },
+                  { value: 'light', label: 'Chiaro' },
+                  { value: 'dark', label: 'Scuro' },
+                ]}
+                value={themePref}
+                onChange={changeTheme}
+              />
+              <p className="field-hint" style={{ marginTop: 'var(--space-2)' }}>
+                «Sistema» segue l'impostazione del telefono.
+              </p>
             </Card>
             <ExportPanel
               lastExportAt={lastExportAt}
               hasData={imports.length > 0}
               onExported={setLastExportAt}
             />
+            <footer className="muted">
+              <span className="footer-brand">
+                <LogoMark size={22} />
+              </span>
+              Nessun dato lascia il telefono
+            </footer>
           </>
         )}
-
-        <footer className="muted">Nessun dato lascia il telefono</footer>
       </main>
       <TabBar active={view} onSelect={selectTab} />
     </>
