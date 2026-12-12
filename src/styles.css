@@ -1,6 +1,14 @@
 @import './ui/tokens.css';
 @import './ui/components/components.css';
 
+/*
+ * Base + shell + native-control styles.
+ * Component primitives live in ui/components/components.css; tokens in
+ * ui/tokens.css. Screen-specific rules (week/home/import/onboarding) below.
+ * Dead legacy classes (.notice/.error/.placeholder/button.primary) removed
+ * in F7 consolidation — Banner/Button components replaced them.
+ */
+
 * { box-sizing: border-box; }
 
 body {
@@ -37,7 +45,6 @@ h2 { font-size: var(--text-title); line-height: 1.3; margin: 0 0 var(--space-2);
 h3 { font-size: var(--text-body); margin: var(--space-4) 0 var(--space-2); }
 header.app-header { padding-top: env(safe-area-inset-top); display: grid; gap: var(--space-1); }
 .muted { color: var(--muted); font-size: var(--text-small); margin: var(--space-1) 0 0; }
-.secondary { color: var(--muted); }
 
 .card {
   background: var(--surface);
@@ -47,8 +54,8 @@ header.app-header { padding-top: env(safe-area-inset-top); display: grid; gap: v
   padding: var(--space-4);
 }
 
-.placeholder { color: var(--muted); margin: 0 0 var(--space-3); }
-
+/* Native buttons not using the Button component (employee rows, tab bar,
+   segmented control) get this base; .btn (components.css) wins where used. */
 button {
   font: inherit;
   min-height: var(--touch-min);
@@ -61,8 +68,6 @@ button {
   transition: background var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
 }
 button:active { background: var(--surface-2); }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
-button.primary:active { filter: brightness(1.08); }
 button:disabled { opacity: 0.55; cursor: default; }
 
 .employees { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-1); }
@@ -97,18 +102,8 @@ select { background: var(--bg); }
 .employees li:last-child .employee { border-bottom: none; }
 
 .row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
-.notice {
-  border: 1px solid var(--warn);
-  background: var(--warn-soft);
-  border-radius: var(--radius-sm);
-  padding: var(--space-3);
-  font-size: var(--text-small);
-}
-.error { color: var(--danger); font-size: var(--text-small); }
 
 .file { display: grid; gap: var(--space-2); }
-.file input { font: inherit; }
-.file span { font-weight: 600; }
 
 .import-scroll { overflow-x: auto; margin: var(--space-3) 0; border-radius: var(--radius-sm); }
 .import-table { border-collapse: collapse; font-size: var(--text-caption); min-width: 640px; }

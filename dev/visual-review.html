@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="/">
+<title>Hippodome · visual review harness (dev only)</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 0; padding: 12px 16px; background: #888; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; color: #fff; }
+  .bar button { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid #555; background: #222; color: #eee; cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+  .bar .group { display: flex; gap: 4px; align-items: center; }
+  .bar .sep { width: 1px; height: 24px; background: #bbb; margin: 0 4px; }
+  #stage { transform-origin: top left; overflow: hidden; background: #fff; }
+  iframe { border: 0; display: block; }
+  .hint { color: #eee; font-size: 12px; margin-top: 8px; max-width: 70ch; }
+</style>
+</head>
+<body>
+  <div class="bar" role="toolbar" aria-label="Visual review controls">
+    <div class="group" role="group" aria-label="Width">
+      <button data-width="375" aria-pressed="true">375px</button>
+      <button data-width="768" aria-pressed="false">768px</button>
+      <button data-width="1024" aria-pressed="false">1024px</button>
+      <button data-width="1440" aria-pressed="false">1440px</button>
+    </div>
+    <div class="sep"></div>
+    <div class="group" role="group" aria-label="Scheme">
+      <button data-theme="light" aria-pressed="false">Light</button>
+      <button data-theme="dark" aria-pressed="false">Dark</button>
+      <button data-theme="system" aria-pressed="true">System</button>
+    </div>
+    <div class="sep"></div>
+    <div class="group" role="group" aria-label="Screen">
+      <button data-tab="0" aria-pressed="true">Turni</button>
+      <button data-tab="1" aria-pressed="false">Settimana</button>
+      <button data-tab="2" aria-pressed="false">Importa</button>
+      <button data-tab="3" aria-pressed="false">Impostazioni</button>
+    </div>
+  </div>
+
+  <div id="stage">
+    <iframe id="appframe" title="Hippodome app" src="/"></iframe>
+  </div>
+  <p class="hint">
+    Dev-only harness (not part of the build, same pattern as dev/storage-selftest.html).
+    The iframe width drives the app's media queries; larger widths are CSS-scaled to fit
+    this window. Theme override injects the token block for the chosen scheme into the
+    iframe document (system = browser/OS scheme, no override). Screen buttons click the
+    app's tab bar inside the frame. Requires `npm run dev` and an unlocked profile
+    (roster + selection) to reach the tabbed screens.
+  </p>
+
+<script type="module">
+const LIGHT = `:root{--bg:oklch(0.968 0.004 286);--surface:oklch(1 0 0);--surface-2:oklch(0.945 0.005 286);--fg:oklch(0.21 0.01 286);--muted:oklch(0.47 0.012 286);--line:oklch(0.885 0.006 286);--accent:oklch(0.52 0.19 262);--accent-fg:oklch(1 0 0);--accent-soft:oklch(0.52 0.19 262 / 0.12);--warn:oklch(0.62 0.14 75);--warn-soft:oklch(0.62 0.14 75 / 0.14);--danger:oklch(0.52 0.2 27);--danger-soft:oklch(0.52 0.2 27 / 0.1);--success:oklch(0.55 0.14 155);--ring:oklch(0.52 0.19 262);color-scheme:light}`;
+const DARK = `:root{--bg:oklch(0.16 0.01 264);--surface:oklch(0.215 0.012 264);--surface-2:oklch(0.26 0.014 264);--fg:oklch(0.93 0.005 264);--muted:oklch(0.68 0.012 264);--line:oklch(0.31 0.014 264);--accent:oklch(0.68 0.15 262);--accent-fg:oklch(0.14 0.02 264);--accent-soft:oklch(0.68 0.15 262 / 0.18);--warn:oklch(0.78 0.13 80);--warn-soft:oklch(0.78 0.13 80 / 0.16);--danger:oklch(0.7 0.17 25);--danger-soft:oklch(0.7 0.17 25 / 0.14);--success:oklch(0.72 0.13 158);--ring:oklch(0.68 0.15 262);color-scheme:dark}`;
+
+const stage = document.getElementById('stage');
+const frame = document.getElementById('appframe');
+const HEIGHT = 760;
+let scheme = 'system';
+
+function applyTheme() {
+  const doc = frame.contentDocument;
+  if (!doc) return;
+  let st = doc.getElementById('review-theme');
+  if (!st) { st = doc.createElement('style'); st.id = 'review-theme'; doc.head.appendChild(st); }
+  st.textContent = scheme === 'light' ? LIGHT : scheme === 'dark' ? DARK : '';
+}
+
+function setWidth(w) {
+  frame.style.width = w + 'px';
+  frame.style.height = HEIGHT + 'px';
+  const s = Math.min(1, (window.innerWidth - 32) / w);
+  stage.style.transform = 'scale(' + s + ')';
+  stage.style.width = w + 'px';
+  stage.style.height = (HEIGHT * s) + 'px';
+}
+
+function press(group, btn) {
+  for (const b of group.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === btn));
+}
+
+for (const btn of document.querySelectorAll('[data-width]')) {
+  btn.addEventListener('click', () => { press(btn.parentElement, btn); setWidth(Number(btn.dataset.width)); });
+}
+for (const btn of document.querySelectorAll('[data-theme]')) {
+  btn.addEventListener('click', () => { press(btn.parentElement, btn); scheme = btn.dataset.theme; applyTheme(); });
+}
+for (const btn of document.querySelectorAll('[data-tab]')) {
+  btn.addEventListener('click', () => {
+    press(btn.parentElement, btn);
+    const doc = frame.contentDocument;
+    doc?.querySelectorAll('.tabbar-item')[Number(btn.dataset.tab)]?.click();
+  });
+}
+
+frame.addEventListener('load', () => { applyTheme(); setWidth(Number(document.querySelector('[data-width][aria-pressed="true"]').dataset.width)); });
+setWidth(375);
+window.addEventListener('resize', () => setWidth(Number(document.querySelector('[data-width][aria-pressed="true"]').dataset.width)));
+</script>
+</body>
+</html>
