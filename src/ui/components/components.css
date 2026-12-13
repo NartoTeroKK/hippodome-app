@@ -114,6 +114,7 @@
 .card.hero-card { border-top: 4px solid var(--accent-gold); }
 .hero-kicker { color: var(--accent); font-weight: 700; font-size: var(--text-small); text-transform: uppercase; letter-spacing: 0.06em; margin: 0; }
 .hero-rest { margin: var(--space-3) 0 0; font-size: var(--text-small); color: var(--muted); }
+.hero-day { color: var(--accent); font-weight: 700; font-size: 1.0625rem; margin: var(--space-1) 0 0; }
 
 /* Home week-at-a-glance rows */
 .week-home-list { list-style: none; padding: 0; margin: 0; display: grid; }
@@ -218,7 +219,22 @@
 
 /* Brand lockup (logo placement: header mark, first-run splash, settings footer) */
 .logo-gold { fill: var(--accent-gold); }
-.brand-lockup { display: flex; align-items: center; gap: var(--space-2); color: var(--fg); }
+.brand-lockup { display: flex; align-items: center; gap: var(--space-2); color: var(--fg); min-width: 0; }
+
+/* Header-right employee chip: filled accent pill (primary-button AA pair),
+   tap opens Impostazioni where "Chi sei" lives. */
+.profile-chip {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  min-height: var(--touch-min); min-width: 0;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--accent); border-radius: var(--radius-pill);
+  background: var(--accent); color: var(--accent-fg);
+  font-family: inherit; font-size: var(--text-small); font-weight: 700;
+  cursor: pointer;
+}
+.profile-chip svg { width: 1rem; height: 1rem; flex: none; }
+.profile-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-chip:active { filter: brightness(1.12); }
 .logo-splash { display: block; margin: 0 auto var(--space-2); color: var(--fg); }
 .footer-brand { display: flex; flex-direction: column; align-items: center; margin-bottom: var(--space-1); color: var(--fg); }
 

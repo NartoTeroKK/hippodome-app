@@ -62,7 +62,7 @@ export default function HomeView({ cells, now, onImport, onOpenCalendar }: Props
         <Card className="hero-card">
           <p className="hero-kicker">{state.mode === 'current' ? 'Turno in corso' : 'Prossimo turno'}</p>
           <p className="big">{cellLine(state.cell)}</p>
-          <p className="muted" style={{ fontSize: '1.0625rem' }}>
+          <p className="hero-day">
             {shortDay(state.cell.date)}
             {state.mode === 'current' ? ' · in corso' : ''}
           </p>

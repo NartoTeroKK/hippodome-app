@@ -116,6 +116,7 @@ export default function App() {
   }
 
   const selected = employees.find((employee) => employee.id === selection);
+  const employeeName = selected ? employeeLabel(selected) : selection;
   const ownCells = cellsFor(imports, selection);
   // Settings "Settimane importate": compressed summary over the deduped ranges.
   const importedWeeks = dedupeHistory(imports);
@@ -146,7 +147,27 @@ export default function App() {
             <LogoMark size={30} />
             <h1>Hippodome</h1>
           </span>
-          <p className="muted">{selected ? employeeLabel(selected) : selection}</p>
+          <button
+            type="button"
+            className="profile-chip"
+            onClick={() => selectTab('settings')}
+            aria-label={`Dipendente ${employeeName}, apri Impostazioni`}
+          >
+            <svg
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle cx="12" cy="8" r="3.5" />
+              <path d="M5 20c1.2-3.4 3.9-5 7-5s5.8 1.6 7 5" />
+            </svg>
+            <span>{employeeName}</span>
+          </button>
         </header>
 
         {error && <Banner tone="error">{error}</Banner>}
