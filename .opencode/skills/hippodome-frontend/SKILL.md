@@ -64,6 +64,20 @@ Icon-only controls always get `aria-label`.
 - Italian copy everywhere; day/month formatting via existing formatters
   (`src/ui/views/format.ts`) — do not invent new date formats in views.
 
+## OCR import (multi-image + compatibility pre-check, owner 2026-12-13)
+
+- Pick up to 6 photos (`multiple`); each is Stage-A checked on selection
+  (decodable, ≤30 MB, landscape, long side ≥640px; <1000px warns) and shown
+  as a removable row with ✓/✗ + reason. Processing is sequential with
+  `Elaborazione foto i di n` progress — never parallel OCR.
+- Stage B (after tokens, before extraction, `src/ocr/compat.ts`): weekday
+  headers, ≥2 roster rows (2–3 warns) and the date row must be present, else
+  the photo is quarantined with a specific reason; others continue.
+- Preview = one section per week (sorted), duplicate week keeps the **last**
+  photo with a notice; one global confirm saves all weeks, any week's
+  invalid own-row cell blocks it. Partial save failure reports per week and
+  keeps already-saved weeks marked.
+
 ## OCR import preview (the hard screen)
 
 - The preview is an 8 employees × 7 days editable grid that must survive a
