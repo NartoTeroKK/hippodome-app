@@ -39,8 +39,8 @@ Repo rules: `AGENTS.md`.
 |---|---|---|
 | `RosterSetup` | No roster in storage | Calm single card: password field (visible label), primary unlock button (≥44px), reassurance copy "la password non viene salvata", error inline under the form. No keyboard tricks needed. |
 | `Onboarding` | Roster present, no selection | Large employee rows (full-width tap targets, real name only), clear "Chi sei?" heading. Rows must be obviously tappable. |
-| `Home` | Selection exists | **Hero card = current/next shift** (big time range, day + stato), then "Prossimi giorni" (next 2 calendar days) and a "Prossimo riposo" line when the next non-shift day falls outside them. Empty state = explicit CTA "Importa turni", not a dead placeholder. |
-| `Calendar` | From tab bar | Mobile calendar, segmented `Settimana/Mese` (no Quindicina). Week = 7-cell strip; Month = Monday-first 7-column grid; both show mini shift (`7–14`) or non-shift text per cell (teal for rest), today marked, tapped day = `aria-pressed`. Detail card below: full times or rest chip + colleagues ("con ..."). ‹ › paging (week/month) ≥44px with aria-labels. History = compact deduped list in the detail card. Never blank a loaded day. |
+| `Home` | Selection exists | **Hero card = current/next shift** (big time range, day + stato) + "Prossimo riposo" line only (no "Prossimi giorni" rows in hero — owner 2026-12-13); below, "Prossimi 7 giorni" = rolling today..+6 list (not Mon–Sun), today row gold tint + inset gold ring with "· Oggi" text, no dot. Empty state = explicit CTA "Importa turni", not a dead placeholder. |
+| `Calendar` | From tab bar | Mobile calendar, segmented `Settimana/Mese` (no Quindicina). Week = 7-cell strip; Month = Monday-first 7-column grid; both show mini shift (`7–14`) or non-shift text per cell (teal for rest), today = gold border + slight gold tint with `aria-current="date"` (no gold dot — it shifted cell content; gold wins over selected styling when today is also selected), tapped day = `aria-pressed`. Detail card below: full times or rest chip + colleagues ("con ..."). ‹ › paging (week/month) ≥44px with aria-labels. History = compact deduped list in the detail card. Never blank a loaded day. |
 | `Import` (idle/ocr/preview) | From Home nav | See import pattern below. Progress state must say the model runs on-device and not to close the page. |
 | `Settings` + `ExportPanel` | From Home nav | Grouped cards: "Chi sei" select (full-width, ≥44px), Backup card with warning notice when export is stale/never, last-export timestamp, export button disabled-state explained ("Nessun dato da esportare"). |
 
@@ -114,7 +114,8 @@ each with a dark variant activated by `:root[data-theme='dark']`.
 Palette roles (owner, 2026-12-13): `--accent` = Hippodome brand navy (light)
 darkened steel-blue tint (dark); `--accent-2` = teal for non-shift values;
 `--accent-gold` = brand gold for fills/marks (logo, hero top border, today
-dots) only, never small text (fails AA on light). All text pairs measured
+gold border/tint in calendar + home list) only, never small text (fails AA
+on light). All text pairs measured
 ≥4.5:1 in both schemes.
 `frontend-design` supplies type-scale discipline, not a rebrand.
 Primitives live in `src/ui/components/` (Button, Card, Field, Banner,

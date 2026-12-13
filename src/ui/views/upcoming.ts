@@ -1,17 +1,16 @@
-import { toIsoDate } from '../../domain/dates';
+import { addDays, toIsoDate } from '../../domain/dates';
 import type { ShiftCell } from '../../domain/home';
 
 export type Upcoming = {
-  /** The two calendar days after today that have a loaded value (any kind except empty). */
-  nextDays: ShiftCell[];
   /** First non-shift day (Riposo/Ferie/…) today or later, if loaded. */
   nextRest: ShiftCell | null;
 };
 
 /**
- * Hero sub-info (owner decision 2026-12-13): the next 2 days from today plus
- * the next rest day. Pure derivation from the selected employee's cells —
- * domain homeState() priority (current/next shift hero) is unchanged.
+ * Hero sub-info (owner decision 2026-12-13, revised same day): the hero
+ * names only the next rest day; the days that follow live in the rolling
+ * 7-day list below the hero. Pure derivation from the selected employee's
+ * cells — domain homeState() priority (current/next shift hero) unchanged.
  */
 export function upcomingFrom(now: Date, cells: ShiftCell[]): Upcoming {
   const today = toIsoDate(now);
@@ -19,8 +18,12 @@ export function upcomingFrom(now: Date, cells: ShiftCell[]): Upcoming {
     .filter((cell) => cell.kind !== 'empty')
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  const nextDays = sorted.filter((cell) => cell.date > today).slice(0, 2);
   const nextRest = sorted.find((cell) => cell.date >= today && cell.kind === 'word') ?? null;
 
-  return { nextDays, nextRest };
+  return { nextRest };
+}
+
+/** The next 7 calendar days including today (rolling, not Mon–Sun). */
+export function next7Dates(now: Date): string[] {
+  return Array.from({ length: 7 }, (_, index) => toIsoDate(addDays(now, index)));
 }

@@ -1,11 +1,10 @@
 import { toIsoDate } from '../../domain/dates';
 import { homeState, type ShiftCell } from '../../domain/home';
-import { weekDates } from '../../domain/week';
 import Banner from '../components/Banner';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import { cellLine, shortDay } from './format';
-import { upcomingFrom } from './upcoming';
+import { next7Dates, upcomingFrom } from './upcoming';
 
 type Props = {
   cells: ShiftCell[];
@@ -25,24 +24,20 @@ export default function HomeView({ cells, now, onImport, onOpenCalendar }: Props
   const state = homeState(now, cells);
   const upcoming = upcomingFrom(now, cells);
   const today = toIsoDate(now);
-  const restAlreadyListed = upcoming.nextRest
-    ? upcoming.nextDays.some((cell) => cell.date === upcoming.nextRest?.date)
-    : false;
 
   const byDate = new Map(cells.map((cell) => [cell.date, cell]));
-  const thisWeek = weekDates(now);
-  const hasWeekData = thisWeek.some((date) => byDate.has(date));
+  const next7 = next7Dates(now);
+  const hasWeekData = next7.some((date) => byDate.has(date));
 
   const weekCard = (state.mode === 'current' || state.mode === 'next') && hasWeekData && (
-    <Card title="Questa settimana">
+    <Card title="Prossimi 7 giorni">
       <ul className="week-home-list">
-        {thisWeek.map((date) => {
+        {next7.map((date) => {
           const cell = byDate.get(date);
           const isToday = date === today;
           return (
             <li key={date} className={isToday ? 'week-home-row is-today' : 'week-home-row'}>
               <span className="wh-date">
-                {isToday && <span className="today-dot" aria-hidden="true" />}
                 {shortDay(date)}
                 {isToday && <span aria-hidden="true">· Oggi</span>}
               </span>
@@ -72,20 +67,7 @@ export default function HomeView({ cells, now, onImport, onOpenCalendar }: Props
             {state.mode === 'current' ? ' · in corso' : ''}
           </p>
 
-          {upcoming.nextDays.length > 0 && (
-            <>
-              <p className="hero-subhead">Prossimi giorni</p>
-              <ul className="rest">
-                {upcoming.nextDays.map((cell) => (
-                  <li key={`${cell.date}-${cell.value}`}>
-                    <span className="upcoming-date">{shortDay(cell.date)}</span>
-                    <CellValue cell={cell} />
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          {upcoming.nextRest && !restAlreadyListed && (
+          {upcoming.nextRest && (
             <p className="hero-rest">
               Prossimo riposo: {shortDay(upcoming.nextRest.date)} · <CellValue cell={upcoming.nextRest} />
             </p>

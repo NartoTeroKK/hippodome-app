@@ -93,6 +93,7 @@ export default function CalendarView({ employees, imports, selectedId, now }: Pr
         type="button"
         className={classes}
         aria-pressed={date === selected}
+        aria-current={date === today ? 'date' : undefined}
         aria-label={`${shortDay(date)}: ${daySummary(cell)}`}
         onClick={() => setSelected(date)}
       >
@@ -101,7 +102,6 @@ export default function CalendarView({ employees, imports, selectedId, now }: Pr
         {mini && (
           <span className={cell?.kind === 'word' ? 'cal-mini cal-mini-rest' : 'cal-mini'}>{mini}</span>
         )}
-        {date === today && <span className="cal-today-dot" aria-hidden="true" />}
       </button>
     );
   }
