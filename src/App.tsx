@@ -10,6 +10,8 @@ import ImportFlow from './ui/import/ImportFlow';
 import HomeView from './ui/views/HomeView';
 import CalendarView from './ui/views/CalendarView';
 import { cellsFor } from './ui/views/cells';
+import { shortDay } from './ui/views/format';
+import { dedupeHistory } from './ui/views/history';
 import Banner from './ui/components/Banner';
 import Card from './ui/components/Card';
 import LoadingState from './ui/components/LoadingState';
@@ -115,6 +117,22 @@ export default function App() {
 
   const selected = employees.find((employee) => employee.id === selection);
   const ownCells = cellsFor(imports, selection);
+  // Settings "Settimane importate": compressed summary over the deduped ranges.
+  const importedWeeks = dedupeHistory(imports);
+  const importedSummary =
+    importedWeeks.length > 0
+      ? {
+          count: importedWeeks.length,
+          from: importedWeeks.reduce(
+            (min, week) => (week.firstDate < min ? week.firstDate : min),
+            importedWeeks[0].firstDate,
+          ),
+          to: importedWeeks.reduce(
+            (max, week) => (week.lastDate > max ? week.lastDate : max),
+            importedWeeks[0].lastDate,
+          ),
+        }
+      : null;
 
   function selectTab(id: TabId) {
     setView(id);
@@ -175,6 +193,27 @@ export default function App() {
               <p className="field-hint" style={{ marginTop: 'var(--space-2)' }}>
                 «Sistema» segue l'impostazione del telefono.
               </p>
+            </Card>
+            <Card title="Settimane importate">
+              {importedSummary ? (
+                <details className="history-disclosure">
+                  <summary>
+                    {importedSummary.count === 1
+                      ? '1 settimana importata'
+                      : `${importedSummary.count} settimane importate`}{' '}
+                    · {shortDay(importedSummary.from)} → {shortDay(importedSummary.to)}
+                  </summary>
+                  <ul className="history">
+                    {importedWeeks.map((item) => (
+                      <li key={item.id}>
+                        {shortDay(item.firstDate)} → {shortDay(item.lastDate)}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : (
+                <p className="muted">Nessun import.</p>
+              )}
             </Card>
             <ExportPanel
               lastExportAt={lastExportAt}

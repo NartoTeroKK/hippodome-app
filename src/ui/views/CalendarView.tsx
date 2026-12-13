@@ -10,7 +10,6 @@ import SegmentedControl from '../components/SegmentedControl';
 import { addMonths, miniLabel, monthGrid, monthTitle, WEEKDAYS_IT } from './calendar';
 import { allCells, cellsFor } from './cells';
 import { cellLine, shortDay } from './format';
-import { dedupeHistory } from './history';
 import { annotateColleagues, clockLabel, type ColleagueNote } from './colleagues';
 
 type Props = {
@@ -241,16 +240,6 @@ export default function CalendarView({ employees, imports, selectedId, now }: Pr
             />
           </>
         )}
-
-        <h3>Storico</h3>
-        <ul className="history">
-          {imports.length === 0 && <li className="muted">Nessun import</li>}
-          {dedupeHistory(imports).map((item) => (
-            <li key={item.id}>
-              {shortDay(item.firstDate)} → {shortDay(item.lastDate)}
-            </li>
-          ))}
-        </ul>
       </Card>
     </>
   );

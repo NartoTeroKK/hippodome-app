@@ -193,6 +193,15 @@
 .cal-blank { min-height: 3.5rem; }
 .detail-value { font-size: 1.5rem; font-weight: 700; line-height: 1.2; margin: var(--space-1) 0; overflow-wrap: anywhere; }
 
+/* Compressed imported-weeks disclosure (Settings): summary carries count + coverage */
+.history-disclosure summary {
+  min-height: var(--touch-min);
+  display: flex; align-items: center; gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  font-weight: 600; cursor: pointer;
+}
+.history-disclosure .history { margin-bottom: 0; }
+
 /* Day-detail colleague lines ("con X · fino alle…", "Cambio con Y · …") */
 .colleague-lines { list-style: none; margin: var(--space-1) 0 0; padding: 0; display: grid; gap: 2px; font-size: var(--text-small); }
 
