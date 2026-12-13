@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { colleaguesFor } from '../../domain/time';
+import { colleaguesFor, intervalFor, type Interval } from '../../domain/time';
 import { toIsoDate } from '../../domain/dates';
 import { moveWeeks, weekDates } from '../../domain/week';
 import type { Cell, Employee, ImportRecord } from '../../storage/types';
@@ -11,6 +11,7 @@ import { addMonths, miniLabel, monthGrid, monthTitle, WEEKDAYS_IT } from './cale
 import { allCells, cellsFor } from './cells';
 import { cellLine, shortDay } from './format';
 import { dedupeHistory } from './history';
+import { annotateColleagues, clockLabel, type ColleagueNote } from './colleagues';
 
 type Props = {
   employees: Employee[];
@@ -31,6 +32,62 @@ function daySummary(cell: Cell | undefined): string {
   if (cell.kind === 'shift') return cellLine(cell);
   if (cell.kind === 'word') return cell.value;
   return 'non letto';
+}
+
+/**
+ * Duration blocks for the tapped day on a [earliest-start, latest-end]
+ * window. Decorative (aria-hidden): the colleague lines above carry the
+ * same information in text, so meaning never relies on colour/position.
+ */
+function DayTimeline({
+  ownLabel,
+  ownInterval,
+  notes,
+}: {
+  ownLabel: string;
+  ownInterval: Interval;
+  notes: ColleagueNote[];
+}) {
+  const rows = [
+    { key: 'own', label: ownLabel, start: ownInterval.start, end: ownInterval.end, own: true },
+    ...notes.map((note) => ({
+      key: note.employeeId,
+      label: note.label,
+      start: note.start,
+      end: note.end,
+      own: false,
+    })),
+  ];
+  const windowStart = Math.min(...rows.map((row) => row.start.getTime()));
+  const windowEnd = Math.max(...rows.map((row) => row.end.getTime()));
+  const span = Math.max(windowEnd - windowStart, 1);
+  const pct = (ms: number) => ((ms - windowStart) / span) * 100;
+
+  return (
+    <div className="day-timeline" aria-hidden="true">
+      {rows.map((row) => (
+        <div key={row.key} className="tl-row">
+          <span className="tl-name">{row.label}</span>
+          <span className="tl-track">
+            <span
+              className={row.own ? 'tl-bar tl-own' : 'tl-bar'}
+              style={{
+                left: `${pct(row.start.getTime()).toFixed(2)}%`,
+                width: `${(((row.end.getTime() - row.start.getTime()) / span) * 100).toFixed(2)}%`,
+              }}
+            />
+          </span>
+        </div>
+      ))}
+      <div className="tl-axis">
+        <span />
+        <span className="tl-axis-times">
+          <span>{clockLabel(new Date(windowStart))}</span>
+          <span>{clockLabel(new Date(windowEnd))}</span>
+        </span>
+      </div>
+    </div>
+  );
 }
 
 export default function CalendarView({ employees, imports, selectedId, now }: Props) {
@@ -65,12 +122,20 @@ export default function CalendarView({ employees, imports, selectedId, now }: Pr
   }
 
   const selectedCell = own.get(selected);
-  const colleagues =
+  const ownInterval =
     selectedCell?.kind === 'shift' && selectedCell.start && selectedCell.end
-      ? colleaguesFor(
-          { employeeId: selectedId, date: selected, start: selectedCell.start, end: selectedCell.end },
-          others,
-        ).map((item) => labelOf(item.employeeId))
+      ? intervalFor(selected, selectedCell.start, selectedCell.end)
+      : null;
+  const colleagueNotes: ColleagueNote[] =
+    ownInterval && selectedCell?.kind === 'shift' && selectedCell.start && selectedCell.end
+      ? annotateColleagues(
+          ownInterval,
+          colleaguesFor(
+            { employeeId: selectedId, date: selected, start: selectedCell.start, end: selectedCell.end },
+            others,
+          ),
+          labelOf,
+        )
       : [];
 
   const title =
@@ -160,7 +225,22 @@ export default function CalendarView({ employees, imports, selectedId, now }: Pr
         ) : (
           <p className="muted">Nessun dato per questo giorno.</p>
         )}
-        {colleagues.length > 0 && <p className="muted">con {colleagues.join(', ')}</p>}
+        {colleagueNotes.length > 0 && ownInterval && (
+          <>
+            <ul className="colleague-lines">
+              {colleagueNotes.map((note) => (
+                <li key={note.employeeId} className="muted">
+                  {note.text}
+                </li>
+              ))}
+            </ul>
+            <DayTimeline
+              ownLabel={labelOf(selectedId)}
+              ownInterval={ownInterval}
+              notes={colleagueNotes}
+            />
+          </>
+        )}
 
         <h3>Storico</h3>
         <ul className="history">

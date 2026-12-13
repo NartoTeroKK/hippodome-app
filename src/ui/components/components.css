@@ -193,6 +193,20 @@
 .cal-blank { min-height: 3.5rem; }
 .detail-value { font-size: 1.5rem; font-weight: 700; line-height: 1.2; margin: var(--space-1) 0; overflow-wrap: anywhere; }
 
+/* Day-detail colleague lines ("con X · fino alle…", "Cambio con Y · …") */
+.colleague-lines { list-style: none; margin: var(--space-1) 0 0; padding: 0; display: grid; gap: 2px; font-size: var(--text-small); }
+
+/* Day-detail duration timeline: proportional blocks on [min-start, max-end] window.
+   Decorative (aria-hidden) — the text lines above carry the same meaning. */
+.day-timeline { margin-top: var(--space-3); display: grid; gap: var(--space-1); }
+.tl-row { display: grid; grid-template-columns: minmax(4.75rem, 7rem) 1fr; align-items: center; gap: var(--space-2); }
+.tl-name { font-size: var(--text-caption); font-weight: 600; overflow-wrap: anywhere; }
+.tl-track { position: relative; height: 0.875rem; border-radius: var(--radius-pill); background: var(--surface-2); overflow: hidden; }
+.tl-bar { position: absolute; top: 0; bottom: 0; border-radius: var(--radius-pill); background: var(--muted); opacity: 0.55; }
+.tl-bar.tl-own { background: var(--accent); opacity: 1; }
+.tl-axis { display: grid; grid-template-columns: minmax(4.75rem, 7rem) 1fr; gap: var(--space-2); }
+.tl-axis-times { display: flex; justify-content: space-between; font-size: var(--text-caption); color: var(--muted); font-variant-numeric: tabular-nums; }
+
 /* Brand lockup (logo placement: header mark, first-run splash, settings footer) */
 .logo-gold { fill: var(--accent-gold); }
 .brand-lockup { display: flex; align-items: center; gap: var(--space-2); color: var(--fg); }
