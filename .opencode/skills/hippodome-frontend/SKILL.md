@@ -113,8 +113,9 @@ raw hex/spacing literals in components):
 each with a dark variant activated by `:root[data-theme='dark']`.
 Palette roles (owner, 2026-12-13): `--accent` = Hippodome brand navy (light)
 darkened steel-blue tint (dark); `--accent-2` = teal for non-shift values;
-`--accent-gold` = brand gold for logo fills/marks only, never small text
-(fails AA on light). All text pairs measured ≥4.5:1 in both schemes.
+`--accent-gold` = brand gold for fills/marks (logo, hero top border, today
+dots) only, never small text (fails AA on light). All text pairs measured
+≥4.5:1 in both schemes.
 `frontend-design` supplies type-scale discipline, not a rebrand.
 Primitives live in `src/ui/components/` (Button, Card, Field, Banner,
 Skeleton, SegmentedControl, TabBar...) and screens compose them; prefer

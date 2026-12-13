@@ -63,7 +63,7 @@
 
   /* Layout */
   --shell-max: 720px;
-  --tabbar-h: 3.75rem; /* 60px + safe-area padding added in component */
+  --tabbar-h: 3.375rem; /* 54px + safe-area padding added in component */
   --touch-min: 2.75rem; /* 44px minimum touch target */
 
   --motion-fast: 160ms;

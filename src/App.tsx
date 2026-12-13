@@ -146,7 +146,7 @@ export default function App() {
         ) : view === 'calendar' ? (
           <CalendarView employees={employees} imports={imports} selectedId={selection} now={clock.now()} />
         ) : view === 'home' ? (
-          <HomeView cells={ownCells} now={clock.now()} onImport={() => setView('import')} />
+          <HomeView cells={ownCells} now={clock.now()} onImport={() => setView('import')} onOpenCalendar={() => setView('calendar')} />
         ) : (
           <>
             <Card title="Chi sei">

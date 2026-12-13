@@ -407,7 +407,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
         Ogni foto viene prima verificata: quelle incompatibili vengono scartate con il motivo.
       </p>
       <label className="file-picker">
-        <span>Scegli foto (anche più di una)</span>
+        <span>Scegli foto</span>
         <input
           type="file"
           accept="image/*"
@@ -441,7 +441,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
               {pick.status === 'rejected' && (
                 <span className="pick-bad">{pick.verdict?.reasons.join('; ')}</span>
               )}
-              <Button variant="ghost" aria-label={`Rimuovi ${pick.name}`} onClick={() => removePick(pick.id)}>
+              <Button variant="secondary" aria-label={`Rimuovi ${pick.name}`} onClick={() => removePick(pick.id)}>
                 Rimuovi
               </Button>
             </li>

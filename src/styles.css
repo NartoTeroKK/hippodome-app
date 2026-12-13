@@ -118,9 +118,10 @@ select { background: var(--bg); }
 .cell { width: 5.375rem; min-height: var(--touch-min); font: inherit; font-size: var(--text-caption); font-variant-numeric: tabular-nums; padding: var(--space-1); border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
 .cell.invalid { border-color: var(--warn); background: var(--warn-soft); }
 
-.big { font-size: var(--text-hero); font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; margin: var(--space-1) 0; overflow-wrap: anywhere; }
-.rest { list-style: none; padding: 0; margin: var(--space-2) 0; display: grid; gap: var(--space-1); }
-.rest li { color: var(--muted); }
+.big { font-size: clamp(2.75rem, 12vw, 3.5rem); font-weight: 700; line-height: 1.08; letter-spacing: -0.015em; margin: var(--space-1) 0; overflow-wrap: anywhere; }
+.rest { list-style: none; padding: 0; margin: var(--space-2) 0; display: grid; gap: var(--space-1); font-size: 1.0625rem; }
+.rest li { display: flex; align-items: baseline; gap: var(--space-2); font-weight: 600; }
+.rest .upcoming-date { color: var(--muted); font-weight: 400; }
 .week-head { align-items: center; justify-content: space-between; }
 .week-list { list-style: none; padding: 0; margin: var(--space-3) 0; display: grid; gap: var(--space-1); }
 .week-list li { display: grid; grid-template-columns: 5.25rem 1fr; gap: var(--space-1) var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }

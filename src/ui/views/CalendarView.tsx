@@ -101,6 +101,7 @@ export default function CalendarView({ employees, imports, selectedId, now }: Pr
         {mini && (
           <span className={cell?.kind === 'word' ? 'cal-mini cal-mini-rest' : 'cal-mini'}>{mini}</span>
         )}
+        {date === today && <span className="cal-today-dot" aria-hidden="true" />}
       </button>
     );
   }
