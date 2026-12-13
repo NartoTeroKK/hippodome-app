@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { clock } from '../../domain/clock';
 import { overlappedImports, type ImportRange } from '../../domain/overlap';
 import { datesForWeek } from '../../domain/dates';
-import { extractCells, findWeekStart, MissingDatesError, type Token } from '../../ocr/extract';
+import { checkImageMeta, checkTokensCompat, type CompatVerdict } from '../../ocr/compat';
+import { extractCells, findWeekStart, type Token } from '../../ocr/extract';
 import { recognizeImage } from '../../ocr/engine';
 import { storage } from '../../storage/client';
 import type { Cell, Employee } from '../../storage/types';
@@ -20,221 +21,446 @@ type Props = {
   onCancel: () => void;
 };
 
-type Stage = 'idle' | 'ocr' | 'preview' | 'saving';
+const MAX_PHOTOS = 6;
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
 
+type PickStatus = 'checking' | 'ready' | 'rejected';
+type PickedFile = {
+  id: string;
+  file: File;
+  name: string;
+  status: PickStatus;
+  verdict: CompatVerdict | null;
+};
+
+type Draft = {
+  id: string;
+  sourceName: string;
+  dates: string[];
+  texts: Record<string, string>;
+  overlaps: ImportRange[];
+  warnings: string[];
+  saved: boolean;
+};
+
+type Rejection = { name: string; reasons: string[] };
+
+let seq = 0;
+const nextId = () => `f${++seq}`;
+
+async function loadImage(file: File): Promise<HTMLImageElement> {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error('Immagine non leggibile'));
+      image.src = url;
+    });
+    return image;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function cellsOf(draft: Draft): Cell[] {
+  return Object.entries(draft.texts).map(([key, text]) => {
+    const [employeeId, date] = key.split('|');
+    return { employeeId, date, ...parseCellInput(text) };
+  });
+}
+
 export default function ImportFlow({ employees, selectedId, onSaved, onCancel }: Props) {
-  const [stage, setStage] = useState<Stage>('idle');
-  const [error, setError] = useState<string | null>(null);
-  const [dates, setDates] = useState<string[] | null>(null);
-  const [texts, setTexts] = useState<Record<string, string>>({});
-  const [ocrMs, setOcrMs] = useState<number | null>(null);
-  const [totalMs, setTotalMs] = useState<number | null>(null);
-  const [overlaps, setOverlaps] = useState<ImportRange[]>([]);
+  const [stage, setStage] = useState<'pick' | 'processing' | 'preview' | 'saving'>('pick');
+  const [picks, setPicks] = useState<PickedFile[]>([]);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [rejections, setRejections] = useState<Rejection[]>([]);
+  const [notices, setNotices] = useState<string[]>([]);
+  const [progress, setProgress] = useState<{ current: number; total: number; name: string } | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [pickNotice, setPickNotice] = useState<string | null>(null);
 
   const selected = employees.find((employee) => employee.id === selectedId);
+  const readyCount = picks.filter((p) => p.status === 'ready').length;
+  const checkingCount = picks.filter((p) => p.status === 'checking').length;
 
-  const cells: Cell[] = useMemo(
-    () =>
-      Object.entries(texts).map(([key, text]) => {
-        const [employeeId, date] = key.split('|');
-        return { employeeId, date, ...parseCellInput(text) };
-      }),
-    [texts],
+  const results = useMemo(
+    () => drafts.map((draft) => ({ draft, result: finalizeCells(cellsOf(draft), selectedId) })),
+    [drafts, selectedId],
   );
+  const totalBlocking = results.reduce((sum, r) => sum + r.result.blocking.length, 0);
+  const isSaving = stage === 'saving';
 
-  const result = useMemo(() => finalizeCells(cells, selectedId), [cells, selectedId]);
+  async function addFiles(list: FileList | File[]) {
+    const incoming = [...list];
+    if (!incoming.length) return;
 
-  async function run(file: File) {
-    const pickedAt = performance.now();
-    setStage('ocr');
-    setError(null);
-    setTexts({});
-    setDates(null);
-    setOverlaps([]);
-    const url = URL.createObjectURL(file);
-    try {
-      const image = new Image();
-      await new Promise<void>((resolve, reject) => {
-        image.onload = () => resolve();
-        image.onerror = () => reject(new Error('Immagine non leggibile'));
-        image.src = url;
-      });
-      const recognized = await recognizeImage(image, image.naturalWidth, image.naturalHeight);
-      setOcrMs(recognized.ms);
+    const room = Math.max(0, MAX_PHOTOS - picks.length);
+    const accepted = incoming.slice(0, room);
+    setPickNotice(
+      incoming.length > room
+        ? `Massimo ${MAX_PHOTOS} foto per import: aggiunte solo le prime ${room}.`
+        : null,
+    );
+    if (!accepted.length) return;
 
-      const extraction = extractCells(
-        recognized.tokens as Token[],
-        employees.map(({ id, match }) => ({ id, match })),
+    const items: PickedFile[] = accepted.map((file) => ({
+      id: nextId(),
+      file,
+      name: file.name || 'foto',
+      status: 'checking',
+      verdict: null,
+    }));
+    setPicks((current) => [...current, ...items]);
+
+    for (const item of items) {
+      let verdict: CompatVerdict;
+      try {
+        const image = await loadImage(item.file);
+        verdict = checkImageMeta({
+          name: item.name,
+          width: image.naturalWidth,
+          height: image.naturalHeight,
+          sizeBytes: item.file.size,
+          decodable: true,
+        });
+      } catch {
+        verdict = { ok: false, reasons: ['Immagine non leggibile'], warnings: [] };
+      }
+      setPicks((current) =>
+        current.map((p) =>
+          p.id === item.id ? { ...p, status: verdict.ok ? 'ready' : 'rejected', verdict } : p,
+        ),
       );
-      const monday = findWeekStart(recognized.tokens as Token[], extraction.anchors.headerY, clock.now());
-      const week = datesForWeek(monday);
-
-      const next: Record<string, string> = {};
-      for (const cell of extraction.cells) {
-        next[cellKey(cell.employeeId, week[cell.column])] = cellText(cell);
-      }
-      const imports = await storage().loadImports();
-      const saved = imports.filter((item): item is typeof item & { id: number } => item.id !== undefined);
-      setOverlaps(overlappedImports(saved, week[0], week[6]));
-      setTotalMs(Math.round(performance.now() - pickedAt));
-      setDates(week);
-      setTexts(next);
-      setStage('preview');
-    } catch (caught) {
-      if (caught instanceof MissingDatesError) {
-        setError('Data della settimana non leggibile: rifai la foto includendo la riga delle date.');
-      } else {
-        setError(caught instanceof Error ? caught.message : String(caught));
-      }
-      setStage('idle');
-    } finally {
-      URL.revokeObjectURL(url);
     }
   }
 
-  async function confirm() {
-    if (!dates || result.blocking.length) return;
-    setStage('saving');
-    setError(null);
-    try {
-      await storage().saveImport({
-        firstDate: dates[0],
-        lastDate: dates[6],
-        createdAt: new Date().toISOString(),
-        cells: result.cells,
-      }, overlaps.map((item) => item.id).filter((id) => Number.isInteger(id)));
-      await onSaved();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-      setStage('preview');
+  function removePick(id: string) {
+    setPicks((current) => current.filter((p) => p.id !== id));
+  }
+
+  async function processOne(file: File): Promise<Draft | Rejection> {
+    const image = await loadImage(file);
+    const recognized = await recognizeImage(image, image.naturalWidth, image.naturalHeight);
+    const tokens = recognized.tokens as Token[];
+    const roster = employees.map(({ id, match }) => ({ id, match }));
+
+    // Stage B: token compatibility gate before extraction.
+    const compat = checkTokensCompat(tokens, roster, clock.now());
+    if (!compat.ok) {
+      return { name: file.name || 'foto', reasons: compat.reasons };
     }
+
+    const extraction = extractCells(tokens, roster);
+    const monday = findWeekStart(tokens, extraction.anchors.headerY, clock.now());
+    const week = datesForWeek(monday);
+
+    const texts: Record<string, string> = {};
+    for (const cell of extraction.cells) {
+      texts[cellKey(cell.employeeId, week[cell.column])] = cellText(cell);
+    }
+
+    const imports = await storage().loadImports();
+    const saved = imports.filter((item): item is typeof item & { id: number } => item.id !== undefined);
+    const overlaps = overlappedImports(saved, week[0], week[6]);
+
+    return {
+      id: nextId(),
+      sourceName: file.name || 'foto',
+      dates: week,
+      texts,
+      overlaps,
+      warnings: compat.warnings,
+      saved: false,
+    };
+  }
+
+  async function processAll() {
+    const ready = picks.filter((p) => p.status === 'ready');
+    if (!ready.length) return;
+    setStage('processing');
+    setSaveError(null);
+
+    const found: Draft[] = [];
+    // Stage-A rejections travel with the batch so the preview explains every photo.
+    const rejected: Rejection[] = picks
+      .filter((p) => p.status === 'rejected')
+      .map((p) => ({ name: p.name, reasons: p.verdict?.reasons ?? ['Immagine non leggibile'] }));
+    for (let i = 0; i < ready.length; i++) {
+      const item = ready[i];
+      setProgress({ current: i + 1, total: ready.length, name: item.name });
+      try {
+        const outcome = await processOne(item.file);
+        if ('texts' in outcome) found.push(outcome);
+        else rejected.push(outcome);
+      } catch (caught) {
+        rejected.push({
+          name: item.name,
+          reasons: [caught instanceof Error ? caught.message : String(caught)],
+        });
+      }
+    }
+
+    // Duplicate week in batch: last photo wins, earlier draft dropped with notice.
+    const deduped: Draft[] = [];
+    const dupNotices: string[] = [];
+    for (const draft of found) {
+      const existing = deduped.findIndex((d) => d.dates[0] === draft.dates[0]);
+      if (existing >= 0) {
+        dupNotices.push(
+          `Settimana ${draft.dates[0]}: usata l'ultima foto (${draft.sourceName}), scartata ${deduped[existing].sourceName}.`,
+        );
+        deduped.splice(existing, 1);
+      }
+      deduped.push(draft);
+    }
+    deduped.sort((a, b) => a.dates[0].localeCompare(b.dates[0]));
+
+    setRejections(rejected);
+    setNotices(dupNotices);
+    setProgress(null);
+    if (deduped.length) {
+      setDrafts(deduped);
+      setStage('preview');
+    } else {
+      setStage('pick');
+    }
+  }
+
+  function updateDraftText(draftId: string, key: string, value: string) {
+    setDrafts((current) =>
+      current.map((d) => (d.id === draftId ? { ...d, texts: { ...d.texts, [key]: value } } : d)),
+    );
+  }
+
+  async function confirmAll() {
+    if (totalBlocking > 0) return;
+    setStage('saving');
+    setSaveError(null);
+    const failed: string[] = [];
+    let savedCount = 0;
+
+    for (const { draft, result } of results) {
+      if (draft.saved) continue;
+      try {
+        await storage().saveImport(
+          {
+            firstDate: draft.dates[0],
+            lastDate: draft.dates[6],
+            createdAt: new Date().toISOString(),
+            cells: result.cells,
+          },
+          draft.overlaps.map((item) => item.id).filter((id) => Number.isInteger(id)),
+        );
+        savedCount += 1;
+        setDrafts((current) => current.map((d) => (d.id === draft.id ? { ...d, saved: true } : d)));
+      } catch (caught) {
+        failed.push(`${draft.dates[0]}: ${caught instanceof Error ? caught.message : String(caught)}`);
+      }
+    }
+
+    if (failed.length) {
+      setSaveError(
+        `Salvate ${savedCount} settimane; non salvate: ${failed.join('; ')}. Puoi riprovare.`,
+      );
+      setStage('preview');
+      return;
+    }
+    await onSaved();
   }
 
   function cancel() {
-    setStage('idle');
-    setTexts({});
-    setDates(null);
-    setOverlaps([]);
-    setError(null);
+    setPicks([]);
+    setDrafts([]);
+    setRejections([]);
+    setNotices([]);
+    setSaveError(null);
+    setStage('pick');
     onCancel();
   }
 
-  if (stage === 'ocr') {
-    return <LoadingState label="Lettura in corso… Il modello gira sul telefono. Non chiudere la pagina." />;
+  if (stage === 'processing') {
+    return (
+      <LoadingState
+        label={`Elaborazione foto ${progress?.current ?? 1} di ${progress?.total ?? 1}${progress ? ` · ${progress.name}` : ''}. Il modello gira sul telefono: non chiudere la pagina.`}
+      />
+    );
   }
 
-  if ((stage === 'preview' || stage === 'saving') && dates) {
+  if (stage === 'preview' || stage === 'saving') {
     return (
-      <Card title={`Anteprima · settimana ${dates[0]} → ${dates[6]}`}>
-        <p className="muted">
-          Controlla e correggi. I turni di {selected ? employeeLabel(selected) : selectedId} devono essere
-          completi; le altre righe incomplete vengono salvate come «non letto».
-          {ocrMs !== null && ` OCR ${(ocrMs / 1000).toFixed(1)} s.`}
-          {totalMs !== null && ` Totale foto→anteprima ${(totalMs / 1000).toFixed(1)} s.`}
-        </p>
-
-        {overlaps.length > 0 && (
-          <Banner tone="warn">
-            Sostituisce {overlaps.length === 1 ? 'l\'import' : 'gli import'}{' '}
-            {overlaps.map((item) => `${item.firstDate} → ${item.lastDate}`).join(', ')}.
-            Le date sovrapposte vengono rimpiazzate in blocco.
+      <>
+        {rejections.map((r) => (
+          <Banner key={r.name} tone="error">
+            {r.name}: {r.reasons.join('; ')}
           </Banner>
-        )}
-
-        <div className="import-scroll">
-          <table className="import-table">
-            <thead>
-              <tr>
-                <th />
-                {dates.map((date, index) => (
-                  <th key={date}>
-                    {WEEKDAYS[index]}
-                    <br />
-                    <span className="muted">{date.slice(8)}/{date.slice(5, 7)}</span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {employees.map((employee) => (
-                <tr key={employee.id} className={employee.id === selectedId ? 'own-row' : undefined}>
-                  <th>{employeeLabel(employee)}</th>
-                  {dates.map((date) => {
-                    const key = cellKey(employee.id, date);
-                    const text = texts[key] ?? '';
-                    const parsed = parseCellInput(text);
-                    const invalid = parsed.kind === 'unread' || parsed.kind === 'empty';
-                    return (
-                      <td key={date}>
-                        <input
-                          value={text}
-                          onChange={(event) =>
-                            setTexts((current) => ({ ...current, [key]: event.target.value }))
-                          }
-                          placeholder={invalid ? 'non letto' : ''}
-                          className={invalid ? 'cell invalid' : 'cell'}
-                          inputMode="text"
-                          aria-label={`${employee.name} ${date}`}
-                        />
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {result.blocking.length > 0 && (
-          <Banner tone="error">
-            Completa i turni di {selected ? employeeLabel(selected) : selectedId} prima di salvare
-            ({result.blocking.length} celle).
+        ))}
+        {notices.map((n) => (
+          <Banner key={n} tone="warn">
+            {n}
           </Banner>
-        )}
-        {result.unread > 0 && (
-          <p className="muted">{result.unread} celle non lette (le altre righe si salvano così).</p>
-        )}
+        ))}
 
-        <div className="row">
-          <Button
-            variant="primary"
-            onClick={() => void confirm()}
-            disabled={result.blocking.length > 0 || stage === 'saving'}
+        {results.map(({ draft, result }) => (
+          <Card
+            key={draft.id}
+            title={`Anteprima · settimana ${draft.dates[0]} → ${draft.dates[6]}`}
           >
-            {stage === 'saving' ? 'Salvataggio…' : 'Conferma import'}
+            <p className="muted">
+              Foto: {draft.sourceName}. Controlla e correggi. I turni di{' '}
+              {selected ? employeeLabel(selected) : selectedId} devono essere completi; le altre
+              righe incomplete vengono salvate come «non letto».
+            </p>
+            {draft.warnings.map((w) => (
+              <Banner key={w} tone="warn">
+                {w}
+              </Banner>
+            ))}
+            {draft.overlaps.length > 0 && (
+              <Banner tone="warn">
+                Sostituisce {draft.overlaps.length === 1 ? 'l\'import' : 'gli import'}{' '}
+                {draft.overlaps.map((item) => `${item.firstDate} → ${item.lastDate}`).join(', ')}. Le date
+                sovrapposte vengono rimpiazzate in blocco.
+              </Banner>
+            )}
+
+            <div className="import-scroll">
+              <table className="import-table">
+                <thead>
+                  <tr>
+                    <th />
+                    {draft.dates.map((date, index) => (
+                      <th key={date}>
+                        {WEEKDAYS[index]}
+                        <br />
+                        <span className="muted">{date.slice(8)}/{date.slice(5, 7)}</span>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {employees.map((employee) => (
+                    <tr key={employee.id} className={employee.id === selectedId ? 'own-row' : undefined}>
+                      <th>{employeeLabel(employee)}</th>
+                      {draft.dates.map((date) => {
+                        const key = cellKey(employee.id, date);
+                        const text = draft.texts[key] ?? '';
+                        const parsed = parseCellInput(text);
+                        const invalid = parsed.kind === 'unread' || parsed.kind === 'empty';
+                        return (
+                          <td key={date}>
+                            <input
+                              value={text}
+                              onChange={(event) => updateDraftText(draft.id, key, event.target.value)}
+                              placeholder={invalid ? 'non letto' : ''}
+                              className={invalid ? 'cell invalid' : 'cell'}
+                              inputMode="text"
+                              aria-label={`${employee.name} ${date}`}
+                            />
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {result.blocking.length > 0 && (
+              <Banner tone="error">
+                Completa i turni di {selected ? employeeLabel(selected) : selectedId} prima di salvare (
+                {result.blocking.length} celle in questa settimana).
+              </Banner>
+            )}
+            {result.unread > 0 && (
+              <p className="muted">{result.unread} celle non lette (le altre righe si salvano così).</p>
+            )}
+            {draft.saved && <Banner tone="info">Settimana salvata.</Banner>}
+          </Card>
+        ))}
+
+        {totalBlocking > 0 && (
+          <Banner tone="error">
+            Completa i turni di {selected ? employeeLabel(selected) : selectedId} in tutte le settimane prima di salvare
+            ({totalBlocking} celle).
+          </Banner>
+        )}
+        <div className="row">
+          <Button variant="primary" onClick={() => void confirmAll()} disabled={totalBlocking > 0 || isSaving}>
+            {isSaving
+              ? 'Salvataggio…'
+              : `Conferma import${results.length > 1 ? ` (${results.length} settimane)` : ''}`}
           </Button>
           <Button variant="ghost" onClick={cancel}>
             Annulla
           </Button>
         </div>
-        {error && <Banner tone="error">{error}</Banner>}
-      </Card>
+        {saveError && <Banner tone="error">{saveError}</Banner>}
+      </>
     );
   }
 
   return (
     <Card title="Importa turni">
       <p className="muted" style={{ marginBottom: 'var(--space-3)' }}>
-        Scatta o scegli la foto del foglio turni. L'immagine non lascia il telefono.
+        Scatta o scegli le foto del foglio turni (massimo {MAX_PHOTOS}). Le immagini non lasciano il telefono.
+        Ogni foto viene prima verificata: quelle incompatibili vengono scartate con il motivo.
       </p>
       <label className="file-picker">
-        <span>Scegli foto</span>
+        <span>Scegli foto (anche più di una)</span>
         <input
           type="file"
           accept="image/*"
+          multiple
           onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) void run(file);
+            void addFiles(event.target.files ?? []);
+            event.target.value = '';
           }}
         />
       </label>
+
+      {pickNotice && <Banner tone="warn">{pickNotice}</Banner>}
+      {rejections.map((r) => (
+        <Banner key={`${r.name}-${r.reasons.join()}`} tone="error">
+          {r.name}: {r.reasons.join('; ')}
+        </Banner>
+      ))}
+
+      {picks.length > 0 && (
+        <ul className="pick-list">
+          {picks.map((pick) => (
+            <li key={pick.id} className="pick-item">
+              <span className="pick-name">{pick.name}</span>
+              {pick.status === 'checking' && <span className="muted">Verifica…</span>}
+              {pick.status === 'ready' && (
+                <span className="pick-ok">
+                  Pronta
+                  {pick.verdict?.warnings.length ? ` · ${pick.verdict.warnings.join('; ')}` : ''}
+                </span>
+              )}
+              {pick.status === 'rejected' && (
+                <span className="pick-bad">{pick.verdict?.reasons.join('; ')}</span>
+              )}
+              <Button variant="ghost" aria-label={`Rimuovi ${pick.name}`} onClick={() => removePick(pick.id)}>
+                Rimuovi
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <div className="row" style={{ marginTop: 'var(--space-3)' }}>
+        <Button
+          variant="primary"
+          onClick={() => void processAll()}
+          disabled={readyCount === 0 || checkingCount > 0}
+        >
+          Elabora {readyCount > 0 ? `${readyCount} foto` : ''}
+        </Button>
         <Button variant="ghost" onClick={cancel}>
           Annulla
         </Button>
       </div>
-      {error && <Banner tone="error">{error}</Banner>}
     </Card>
   );
 }

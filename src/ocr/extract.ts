@@ -55,7 +55,7 @@ export const DAY_NAMES = [
 /** Row anchor supplied by the local roster (never in the public bundle). */
 export type RosterLike = { id: string; match: string };
 
-function buildMatcher(roster: RosterLike[]): (folded: string) => string | null {
+export function buildMatcher(roster: RosterLike[]): (folded: string) => string | null {
   const entries = roster
     .map((entry) => ({ id: entry.id, match: entry.match.toLowerCase() }))
     .sort((a, b) => b.match.length - a.match.length);
@@ -348,6 +348,8 @@ function median(values: number[]): number {
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
+
+export { median as medianSpacing };
 
 function nearestIndex(values: number[], target: number): number {
   let best = 0;

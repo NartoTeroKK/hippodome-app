@@ -178,3 +178,14 @@
 .brand-lockup { display: flex; align-items: center; gap: var(--space-2); color: var(--fg); }
 .logo-splash { display: block; margin: 0 auto var(--space-2); color: var(--fg); }
 .footer-brand { display: flex; flex-direction: column; align-items: center; margin-bottom: var(--space-1); color: var(--fg); }
+
+/* Multi-image import pick list */
+.pick-list { list-style: none; padding: 0; margin: var(--space-3) 0 0; display: grid; gap: var(--space-2); }
+.pick-item {
+  display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap;
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3); background: var(--surface);
+}
+.pick-name { font-weight: 600; overflow-wrap: anywhere; flex: 1 1 10rem; }
+.pick-ok { color: var(--accent-2); font-size: var(--text-small); font-weight: 600; }
+.pick-bad { color: var(--danger); font-size: var(--text-small); }
