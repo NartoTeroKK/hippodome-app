@@ -9,8 +9,11 @@
  */
 const APP_VERSION = '__APP_VERSION__';
 const MODEL_VERSION = '__MODEL_VERSION__';
-const APP_CACHE = `app-${APP_VERSION}`;
-const MODEL_CACHE = `models-${MODEL_VERSION}`;
+// Cache Storage is origin-wide (GitHub Pages project sites share one origin):
+// never touch another app's caches.
+const PREFIX = 'hippodome-';
+const APP_CACHE = `${PREFIX}app-${APP_VERSION}`;
+const MODEL_CACHE = `${PREFIX}models-${MODEL_VERSION}`;
 const PRECACHE = __PRECACHE__;
 
 self.addEventListener('install', (event) => {
@@ -44,7 +47,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keep = new Set([APP_CACHE, MODEL_CACHE]);
     for (const name of await caches.keys()) {
-      if (!keep.has(name)) await caches.delete(name);
+      if (name.startsWith(PREFIX) && !keep.has(name)) await caches.delete(name);
     }
   })());
 });
@@ -78,7 +81,7 @@ async function cacheFirst(request, cacheName) {
   const hit = await cache.match(request, { ignoreVary: true });
   if (hit) return hit;
   const response = await fetch(request);
-  if (response.ok) cache.put(request, response.clone());
+  if (response.ok) await cache.put(request, response.clone());
   return response;
 }
 
@@ -86,8 +89,16 @@ async function networkFirst(request) {
   const cache = await caches.open(APP_CACHE);
   try {
     const response = await fetch(request);
-    if (response.ok) cache.put(request, response.clone());
-    return response;
+    if (response.ok) {
+      await cache.put(request, response.clone());
+      return response;
+    }
+    // A deploy error/captive portal must not blank an installed app.
+    return (
+      (await cache.match(request)) ||
+      (await cache.match('./index.html')) ||
+      response
+    );
   } catch {
     return (
       (await cache.match(request)) ||

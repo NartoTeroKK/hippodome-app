@@ -7,14 +7,16 @@ import Button from '../components/Button';
 import Card from '../components/Card';
 import { uiErrorMessage } from '../errors';
 import { exportReminder } from './reminder';
+import RestoreControl from './RestoreControl';
 
 type Props = {
   lastExportAt: string | null;
   hasData: boolean;
   onExported: (at: string) => void;
+  onRestored: () => void | Promise<void>;
 };
 
-export default function ExportPanel({ lastExportAt, hasData, onExported }: Props) {
+export default function ExportPanel({ lastExportAt, hasData, onExported, onRestored }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const reminder = exportReminder(lastExportAt, hasData, clock.now());
@@ -23,6 +25,10 @@ export default function ExportPanel({ lastExportAt, hasData, onExported }: Props
     setBusy(true);
     setError(null);
     try {
+      // Write the export timestamp before reading the DB so the backup file
+      // carries its own last-export date (AC-018 restore).
+      const at = new Date().toISOString();
+      await storage().touchExportedAt(at);
       const bytes = await storage().exportDb();
       const copy = bytes.slice();
       const blob = new Blob([copy.buffer as ArrayBuffer], { type: 'application/vnd.sqlite3' });
@@ -32,8 +38,6 @@ export default function ExportPanel({ lastExportAt, hasData, onExported }: Props
       link.download = `hippodome-${toIsoDate(new Date())}.sqlite`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      const at = new Date().toISOString();
-      await storage().touchExportedAt(at);
       onExported(at);
     } catch (caught) {
       setError(uiErrorMessage(caught));
@@ -62,6 +66,11 @@ export default function ExportPanel({ lastExportAt, hasData, onExported }: Props
       </div>
       {!hasData && <p className="muted">Nessun dato da esportare.</p>}
       {error && <Banner tone="error">{error}</Banner>}
+
+      <p className="field-label" style={{ marginTop: 'var(--space-4)' }}>
+        Ripristino
+      </p>
+      <RestoreControl onRestored={onRestored} />
     </Card>
   );
 }

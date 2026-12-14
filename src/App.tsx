@@ -12,6 +12,7 @@ import CalendarView from './ui/views/CalendarView';
 import { cellsFor } from './ui/views/cells';
 import { shortDay } from './ui/views/format';
 import { dedupeHistory } from './ui/views/history';
+import { exportReminder } from './ui/export/reminder';
 import Banner from './ui/components/Banner';
 import Button from './ui/components/Button';
 import Card from './ui/components/Card';
@@ -32,6 +33,7 @@ export default function App() {
   const [view, setView] = useState<View>('home');
   const [error, setError] = useState<string | null>(null);
   const [initError, setInitError] = useState<string | null>(null);
+  const [importDirty, setImportDirty] = useState(false);
   const [themePref, setThemePref] = useState<ThemePref>(() => {
     try {
       return parseThemePref(localStorage.getItem(THEME_STORAGE_KEY));
@@ -87,6 +89,17 @@ export default function App() {
     setEmployees(snapshot.employees);
     setImports(snapshot.imports);
     setLastExportAt(snapshot.lastExportAt);
+  }
+
+  /** Full reload after a restore: the backup can change roster/selection too. */
+  async function reloadAll() {
+    const snapshot = await storage().getSnapshot();
+    setEmployees(snapshot.employees);
+    setSelection(snapshot.selection);
+    setImports(snapshot.imports);
+    setLastExportAt(snapshot.lastExportAt);
+    setInitError(null);
+    setView('home');
   }
 
   useEffect(() => {
@@ -155,7 +168,7 @@ export default function App() {
   }
 
   if (employees.length === 0) {
-    return <RosterSetup onLoaded={(entries) => setEmployees(entries)} />;
+    return <RosterSetup onLoaded={(entries) => setEmployees(entries)} onRestored={reloadAll} />;
   }
 
   if (selection === null) {
@@ -181,8 +194,20 @@ export default function App() {
           ),
         }
       : null;
+  const exportNotice = exportReminder(lastExportAt, imports.length > 0, clock.now());
+  const lastExportLabel = lastExportAt
+    ? new Date(lastExportAt).toLocaleDateString('it-IT')
+    : 'mai';
 
   function selectTab(id: TabId) {
+    if (
+      view === 'import' &&
+      importDirty &&
+      id !== 'import' &&
+      !window.confirm('Uscire dall’import? Le foto e le correzioni non salvate andranno perse.')
+    ) {
+      return;
+    }
     setView(id);
   }
 
@@ -219,10 +244,26 @@ export default function App() {
 
         {error && <Banner tone="error">{error}</Banner>}
 
+        {view !== 'import' && view !== 'settings' && exportNotice.show && (
+          <Banner tone="warn">
+            <p>
+              {exportNotice.reason === 'never'
+                ? 'Non hai mai esportato i dati. Esporta ora: iOS può cancellarli.'
+                : `Ultimo export: ${lastExportLabel}. Esporta di nuovo: iOS può cancellarli.`}
+            </p>
+            <p>
+              <Button variant="ghost" onClick={() => setView('settings')}>
+                Apri backup
+              </Button>
+            </p>
+          </Banner>
+        )}
+
         {view === 'import' ? (
           <ImportFlow
             employees={employees}
             selectedId={selection}
+            onDirtyChange={setImportDirty}
             onCancel={() => setView('home')}
             onSaved={async () => {
               await refresh();
@@ -287,6 +328,7 @@ export default function App() {
               lastExportAt={lastExportAt}
               hasData={imports.length > 0}
               onExported={setLastExportAt}
+              onRestored={reloadAll}
             />
             <footer className="muted">
               <span className="footer-brand">

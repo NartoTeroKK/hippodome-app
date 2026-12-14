@@ -9,6 +9,7 @@
  * under GitHub Pages' project subpath.
  */
 const DB_FILE = 'hippodome.db';
+const BACKUP_FILE = `${DB_FILE}.bak`;
 const VENDOR = new URL('./vendor/wa-sqlite/', self.location.href);
 
 let deps = null;
@@ -150,6 +151,33 @@ async function close() {
   }
 }
 
+async function readBytes(root, name) {
+  const handle = await root.getFileHandle(name, { create: false });
+  return new Uint8Array(await (await handle.getFile()).arrayBuffer());
+}
+
+async function writeBytes(root, name, bytes) {
+  const handle = await root.getFileHandle(name, { create: true });
+  const access = await handle.createSyncAccessHandle();
+  try {
+    access.truncate(0);
+    access.write(bytes, { at: 0 });
+    access.flush();
+  } finally {
+    access.close();
+  }
+}
+
+async function removeNames(root, names) {
+  for (const name of names) {
+    try {
+      await root.removeEntry(name);
+    } catch (error) {
+      if (error?.name !== 'NotFoundError') throw error;
+    }
+  }
+}
+
 async function readEmployees() {
   const rows = await all(
     'SELECT id, name, match_token, weekly_hours FROM employees ORDER BY sort_order',
@@ -204,48 +232,71 @@ async function saveImport(record, removeIds = []) {
 async function exportDb() {
   await close();
   const root = await navigator.storage.getDirectory();
-  const handle = await root.getFileHandle(DB_FILE, { create: false });
-  const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
-  return bytes;
+  return readBytes(root, DB_FILE);
 }
 
 async function importDb(bytes) {
   await close();
   const root = await navigator.storage.getDirectory();
-  for (const name of [DB_FILE, `${DB_FILE}-journal`, `${DB_FILE}-wal`, `${DB_FILE}-shm`]) {
-    try {
-      await root.removeEntry(name);
-    } catch (error) {
-      if (error?.name !== 'NotFoundError') throw error;
-    }
-  }
-  const handle = await root.getFileHandle(DB_FILE, { create: true });
-  const access = await handle.createSyncAccessHandle();
+
+  let backup = null;
   try {
-    access.truncate(0);
-    access.write(bytes, { at: 0 });
-    access.flush();
-  } finally {
-    access.close();
+    backup = await readBytes(root, DB_FILE);
+  } catch (error) {
+    if (error?.name !== 'NotFoundError') throw error;
   }
-  const reopened = await open();
-  const [{ integrity }] = (await all('PRAGMA integrity_check')).map(([value]) => ({ integrity: value }));
-  if (integrity !== 'ok') throw new Error(`imported database integrity: ${integrity}`);
-  const imports = await all('SELECT COUNT(*) FROM imports');
-  const cells = await all('SELECT COUNT(*) FROM cells');
-  return { imports: imports[0][0], cells: cells[0][0], reopened: !!reopened };
+
+  try {
+    if (backup) await writeBytes(root, BACKUP_FILE, backup);
+    await removeNames(root, [DB_FILE, `${DB_FILE}-journal`, `${DB_FILE}-wal`, `${DB_FILE}-shm`]);
+    await writeBytes(root, DB_FILE, bytes);
+
+    const reopened = await open();
+    const [{ integrity }] = (await all('PRAGMA integrity_check')).map(([value]) => ({ integrity: value }));
+    if (integrity !== 'ok') throw new Error(`imported database integrity: ${integrity}`);
+    const fk = await all('PRAGMA foreign_key_check');
+    if (fk.length) throw new Error('backup con riferimenti non validi');
+    const employees = await all('SELECT COUNT(*) FROM employees');
+    if (!employees[0]?.[0]) throw new Error('backup senza elenco dipendenti');
+
+    const imports = await all('SELECT COUNT(*) FROM imports');
+    const cells = await all('SELECT COUNT(*) FROM cells');
+    try {
+      await root.removeEntry(BACKUP_FILE);
+    } catch {
+      /* best effort: a leftover backup is removed by reset() */
+    }
+    return { imports: imports[0][0], cells: cells[0][0], reopened: !!reopened };
+  } catch (error) {
+    await close();
+    try {
+      if (backup) {
+        await writeBytes(root, DB_FILE, backup);
+        try {
+          await root.removeEntry(BACKUP_FILE);
+        } catch {
+          /* best effort */
+        }
+      } else {
+        await removeNames(root, [DB_FILE, `${DB_FILE}-journal`, `${DB_FILE}-wal`, `${DB_FILE}-shm`]);
+      }
+    } catch {
+      /* best effort; surface the original failure */
+    }
+    throw error;
+  }
 }
 
 async function reset() {
   await close();
   const root = await navigator.storage.getDirectory();
-  for (const name of [DB_FILE, `${DB_FILE}-journal`, `${DB_FILE}-wal`, `${DB_FILE}-shm`]) {
-    try {
-      await root.removeEntry(name);
-    } catch (error) {
-      if (error?.name !== 'NotFoundError') throw error;
-    }
-  }
+  await removeNames(root, [
+    DB_FILE,
+    `${DB_FILE}-journal`,
+    `${DB_FILE}-wal`,
+    `${DB_FILE}-shm`,
+    BACKUP_FILE,
+  ]);
   for await (const [name, handle] of root) {
     if (handle.kind === 'directory' && name.startsWith('.ahp-')) {
       try {
@@ -350,19 +401,33 @@ async function handle(type, payload) {
   }
 }
 
-self.onmessage = async (event) => {
+// One message at a time: saveImport, exportDb and getSnapshot must never
+// interleave on the same SQLite connection (Batch B).
+let chain = Promise.resolve();
+
+self.onmessage = (event) => {
   const { id, type, payload } = event.data ?? {};
-  try {
-    const result = await handle(type, payload);
-    const transfer = result?.bytes ? [result.bytes.buffer] : [];
-    // `id` last: a result field named `id` must never overwrite the reply id.
-    self.postMessage({ ...result, id, ok: true }, transfer);
-  } catch (error) {
-    self.postMessage({
-      id,
-      ok: false,
-      error: String(error?.message ?? error),
-      name: String(error?.name ?? ''),
+  chain = chain
+    .then(async () => {
+      try {
+        const result = await handle(type, payload);
+        const transfer = result?.bytes ? [result.bytes.buffer] : [];
+        // `id` last: a result field named `id` must never overwrite the reply id.
+        self.postMessage({ ...result, id, ok: true }, transfer);
+      } catch (error) {
+        self.postMessage({
+          id,
+          ok: false,
+          error: String(error?.message ?? error),
+          name: String(error?.name ?? ''),
+        });
+      }
+    })
+    .catch((error) => {
+      try {
+        self.postMessage({ id, ok: false, error: String(error?.message ?? error), name: '' });
+      } catch {
+        /* the worker is going away */
+      }
     });
-  }
 };

@@ -27,33 +27,47 @@ const asset = (path: string) =>
 let enginePromise: Promise<OcrEngine> | null = null;
 
 export function loadOcrEngine(): Promise<OcrEngine> {
-  enginePromise ??= (async () => {
-    const ort = (await import(/* @vite-ignore */ asset('vendor/ort/ort.wasm.min.mjs'))) as OrtLike;
-    ort.env.wasm.wasmPaths = new URL(`${import.meta.env.BASE_URL}vendor/ort/`, document.baseURI).href;
-    ort.env.wasm.numThreads = 1;
-    ort.env.wasm.simd = true;
+  if (!enginePromise) {
+    enginePromise = (async () => {
+      const ort = (await import(/* @vite-ignore */ asset('vendor/ort/ort.wasm.min.mjs'))) as OrtLike;
+      ort.env.wasm.wasmPaths = new URL(`${import.meta.env.BASE_URL}vendor/ort/`, document.baseURI).href;
+      ort.env.wasm.numThreads = 1;
+      ort.env.wasm.simd = true;
 
-    // The pipeline is a UMD script; importing it in a module realm assigns it
-    // to globalThis.
-    (globalThis as Record<string, unknown>).ort = ort;
-    await import(/* @vite-ignore */ asset('vendor/ppocr/ppocr.js'));
-    const ppocr = (globalThis as Record<string, unknown>).createPPOCR as {
-      createPPOCR: (
-        ortModule: OrtLike,
-        options: { det: Uint8Array; rec: Uint8Array; dict: string[] },
-      ) => OcrEngine;
-    };
+      // The pipeline is a UMD script; importing it in a module realm assigns it
+      // to globalThis.
+      (globalThis as Record<string, unknown>).ort = ort;
+      await import(/* @vite-ignore */ asset('vendor/ppocr/ppocr.js'));
+      const ppocr = (globalThis as Record<string, unknown>).createPPOCR as {
+        createPPOCR: (
+          ortModule: OrtLike,
+          options: { det: Uint8Array; rec: Uint8Array; dict: string[] },
+        ) => OcrEngine;
+      };
 
-    const fetchBytes = async (name: string) =>
-      new Uint8Array(await (await fetch(asset(`models/${name}`))).arrayBuffer());
-    const [det, rec, dict] = await Promise.all([
-      fetchBytes('det.onnx'),
-      fetchBytes('rec.onnx'),
-      fetch(asset('models/dict.txt')).then((response) => response.text()),
-    ]);
+      const fetchBytes = async (name: string) => {
+        const response = await fetch(asset(`models/${name}`));
+        if (!response.ok) throw new Error(`modello OCR non disponibile (${name})`);
+        return new Uint8Array(await response.arrayBuffer());
+      };
+      const fetchText = async (name: string) => {
+        const response = await fetch(asset(`models/${name}`));
+        if (!response.ok) throw new Error(`dizionario OCR non disponibile (${name})`);
+        return response.text();
+      };
+      const [det, rec, dict] = await Promise.all([
+        fetchBytes('det.onnx'),
+        fetchBytes('rec.onnx'),
+        fetchText('dict.txt'),
+      ]);
 
-    return ppocr.createPPOCR(ort, { det, rec, dict: dict.split('\n') });
-  })();
+      return ppocr.createPPOCR(ort, { det, rec, dict: dict.split('\n') });
+    })().catch((error) => {
+      // A failed first load (offline, 404, WASM crash) must not poison retries.
+      enginePromise = null;
+      throw error;
+    });
+  }
   return enginePromise;
 }
 

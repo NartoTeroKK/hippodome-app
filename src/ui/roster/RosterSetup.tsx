@@ -7,14 +7,18 @@ import Button from '../components/Button';
 import Card from '../components/Card';
 import Field from '../components/Field';
 import LogoMark from '../components/LogoMark';
+import RestoreControl from '../export/RestoreControl';
 
-type Props = { onLoaded: (entries: RosterEntry[]) => void };
+type Props = {
+  onLoaded: (entries: RosterEntry[]) => void;
+  onRestored: () => void | Promise<void>;
+};
 
 /**
  * First-run unlock. The roster ships encrypted in the bundle; the password is
  * entered once, never stored, and the decrypted entries go to OPFS.
  */
-export default function RosterSetup({ onLoaded }: Props) {
+export default function RosterSetup({ onLoaded, onRestored }: Props) {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +70,13 @@ export default function RosterSetup({ onLoaded }: Props) {
           L'elenco è cifrato nel bundle: senza password non è leggibile. La password non viene salvata.
         </p>
         {error && <Banner tone="error">{error}</Banner>}
+      </Card>
+      <Card title="Hai già un backup?">
+        <p className="muted">
+          Ripristina il file .sqlite esportato da Hippodome: elenco, selezione e turni tornano sul
+          telefono senza password.
+        </p>
+        <RestoreControl label="Ripristina un backup .sqlite" onRestored={onRestored} />
       </Card>
     </main>
   );

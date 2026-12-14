@@ -5,6 +5,7 @@ describe('uiErrorMessage', () => {
   it('maps storage/worker failures to Italian', () => {
     expect(uiErrorMessage(new Error('storage timeout: init'))).toMatch(/non ha risposto/);
     expect(uiErrorMessage(new Error('storage worker: boom'))).toMatch(/Archivio locale/);
+    expect(uiErrorMessage(new Error('NoModificationAllowedError: locked'))).toMatch(/altre schede/);
     expect(uiErrorMessage(new Error('QuotaExceededError: quota'))).toMatch(/Spazio locale/);
     expect(uiErrorMessage(new Error('invalid import: x'))).toMatch(/import non validi/);
     expect(uiErrorMessage(new Error('roster locked: imports exist'))).toMatch(/bloccato/);

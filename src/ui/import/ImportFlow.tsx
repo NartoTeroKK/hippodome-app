@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { clock } from '../../domain/clock';
 import { overlappedImports, type ImportRange } from '../../domain/overlap';
 import { datesForWeek } from '../../domain/dates';
@@ -14,6 +14,7 @@ import Card from '../components/Card';
 import LoadingState from '../components/LoadingState';
 import { uiErrorMessage } from '../errors';
 import { shortDay } from '../views/format';
+import { dedupeDrafts } from './batch';
 import { cellKey, cellText, finalizeCells, parseCellInput } from './confirm';
 
 type Props = {
@@ -21,6 +22,7 @@ type Props = {
   selectedId: string;
   onSaved: () => void | Promise<void>;
   onCancel: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 };
 
 const MAX_PHOTOS = 6;
@@ -79,7 +81,7 @@ function cellsOf(draft: Draft): Cell[] {
 const cellCount = (count: number) => `${count} ${count === 1 ? 'cella' : 'celle'}`;
 const seconds = (ms: number) => (ms / 1000).toFixed(1);
 
-export default function ImportFlow({ employees, selectedId, onSaved, onCancel }: Props) {
+export default function ImportFlow({ employees, selectedId, onSaved, onCancel, onDirtyChange }: Props) {
   const [stage, setStage] = useState<'pick' | 'processing' | 'preview' | 'saving'>('pick');
   const [picks, setPicks] = useState<PickedFile[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -99,6 +101,27 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
   );
   const totalBlocking = results.reduce((sum, r) => sum + r.result.blocking.length, 0);
   const isSaving = stage === 'saving';
+  const dirty =
+    stage === 'processing' ||
+    stage === 'saving' ||
+    stage === 'preview' ||
+    (stage === 'pick' && picks.length > 0);
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [dirty]);
+
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   async function addFiles(list: FileList | File[]) {
     const incoming = [...list];
@@ -237,20 +260,8 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
       }),
     );
 
-    // Duplicate week in batch: last photo wins, earlier draft dropped with notice.
-    const deduped: Draft[] = [];
-    const dupNotices: string[] = [];
-    for (const draft of found) {
-      const existing = deduped.findIndex((d) => d.dates[0] === draft.dates[0]);
-      if (existing >= 0) {
-        dupNotices.push(
-          `Settimana ${shortDay(draft.dates[0])}: usata l'ultima foto (${draft.sourceName}), scartata ${deduped[existing].sourceName}.`,
-        );
-        deduped.splice(existing, 1);
-      }
-      deduped.push(draft);
-    }
-    deduped.sort((a, b) => a.dates[0].localeCompare(b.dates[0]));
+    // Duplicate/overlapping week in batch: last photo wins, earlier draft dropped.
+    const { kept: deduped, notices: dupNotices } = dedupeDrafts(found);
 
     setRejections(rejected);
     setNotices(dupNotices);
@@ -279,6 +290,13 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
     for (const { draft, result } of results) {
       if (draft.saved) continue;
       try {
+        // Re-read at save time: catches a previous draft in this batch and a
+        // retry after a timed-out but committed save.
+        const fresh = await storage().loadImports();
+        const freshSaved = fresh.filter(
+          (item): item is typeof item & { id: number } => item.id !== undefined,
+        );
+        const overlaps = overlappedImports(freshSaved, draft.dates[0], draft.dates[6]);
         await storage().saveImport(
           {
             firstDate: draft.dates[0],
@@ -286,7 +304,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
             createdAt: new Date().toISOString(),
             cells: result.cells,
           },
-          draft.overlaps.map((item) => item.id).filter((id) => Number.isInteger(id)),
+          overlaps.map((item) => item.id).filter((id) => Number.isInteger(id)),
         );
         savedCount += 1;
         setDrafts((current) => current.map((d) => (d.id === draft.id ? { ...d, saved: true } : d)));
@@ -306,6 +324,9 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
   }
 
   function cancel() {
+    if (dirty && !window.confirm('Uscire dall’import? Le foto e le correzioni non salvate andranno perse.')) {
+      return;
+    }
     setPicks([]);
     setDrafts([]);
     setRejections([]);

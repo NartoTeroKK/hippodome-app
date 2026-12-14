@@ -1,13 +1,13 @@
 /**
  * Generates dist/sw.js from sw/sw-template.js.
  *
- * - APP_VERSION hashes the app-shell file list (names + sizes).
+ * - APP_VERSION hashes the app-shell file contents.
  * - MODEL_VERSION hashes dist/models/* when present, so model updates and app
  *   updates never invalidate each other.
  * - PRECACHE lists the app shell only; models are cached on first use.
  */
 import { createHash } from 'node:crypto';
-import { readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const DIST = path.resolve('dist');
@@ -27,12 +27,14 @@ const rel = (file) => path.relative(DIST, file).split(path.sep).join('/');
 const isModel = (file) => rel(file).startsWith('models/');
 
 const files = (await walk(DIST)).filter((f) => rel(f) !== 'payload.json');
-const sizes = new Map();
-for (const file of files) sizes.set(rel(file), (await stat(file)).size);
+const hashes = new Map();
+for (const file of files) {
+  hashes.set(rel(file), createHash('sha256').update(await readFile(file)).digest('hex'));
+}
 
 const hashList = (names) => {
   const hash = createHash('sha256');
-  for (const name of [...names].sort()) hash.update(`${name}:${sizes.get(name)}`);
+  for (const name of [...names].sort()) hash.update(`${name}:${hashes.get(name)}`);
   return hash.digest('hex').slice(0, 12);
 };
 
