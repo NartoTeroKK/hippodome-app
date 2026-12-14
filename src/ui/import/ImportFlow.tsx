@@ -12,6 +12,8 @@ import Banner from '../components/Banner';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import LoadingState from '../components/LoadingState';
+import { uiErrorMessage } from '../errors';
+import { shortDay } from '../views/format';
 import { cellKey, cellText, finalizeCells, parseCellInput } from './confirm';
 
 type Props = {
@@ -41,9 +43,13 @@ type Draft = {
   overlaps: ImportRange[];
   warnings: string[];
   saved: boolean;
+  /** OCR inference only; `totalMs` is the whole photo→draft path (AC-017). */
+  ms: number;
+  totalMs: number;
 };
 
-type Rejection = { name: string; reasons: string[] };
+type ProcessRejection = { name: string; reasons: string[] };
+type Rejection = ProcessRejection & { pickId: string };
 
 let seq = 0;
 const nextId = () => `f${++seq}`;
@@ -69,6 +75,9 @@ function cellsOf(draft: Draft): Cell[] {
     return { employeeId, date, ...parseCellInput(text) };
   });
 }
+
+const cellCount = (count: number) => `${count} ${count === 1 ? 'cella' : 'celle'}`;
+const seconds = (ms: number) => (ms / 1000).toFixed(1);
 
 export default function ImportFlow({ employees, selectedId, onSaved, onCancel }: Props) {
   const [stage, setStage] = useState<'pick' | 'processing' | 'preview' | 'saving'>('pick');
@@ -97,12 +106,16 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
 
     const room = Math.max(0, MAX_PHOTOS - picks.length);
     const accepted = incoming.slice(0, room);
+    const addedNote = room === 1 ? 'solo la prima' : `solo le prime ${room}`;
     setPickNotice(
       incoming.length > room
-        ? `Massimo ${MAX_PHOTOS} foto per import: aggiunte solo le prime ${room}.`
+        ? room === 0
+          ? `Hai già ${MAX_PHOTOS} foto: rimuovine una per aggiungerne altre.`
+          : `Massimo ${MAX_PHOTOS} foto per import: aggiunte ${addedNote}.`
         : null,
     );
     if (!accepted.length) return;
+    setRejections([]);
 
     const items: PickedFile[] = accepted.map((file) => ({
       id: nextId(),
@@ -137,9 +150,11 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
 
   function removePick(id: string) {
     setPicks((current) => current.filter((p) => p.id !== id));
+    setRejections((current) => current.filter((r) => r.pickId !== id));
   }
 
-  async function processOne(file: File): Promise<Draft | Rejection> {
+  async function processOne(file: File): Promise<Draft | ProcessRejection> {
+    const startedAt = performance.now();
     const image = await loadImage(file);
     const recognized = await recognizeImage(image, image.naturalWidth, image.naturalHeight);
     const tokens = recognized.tokens as Token[];
@@ -172,6 +187,8 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
       overlaps,
       warnings: compat.warnings,
       saved: false,
+      ms: recognized.ms,
+      totalMs: Math.round(performance.now() - startedAt),
     };
   }
 
@@ -185,21 +202,40 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
     // Stage-A rejections travel with the batch so the preview explains every photo.
     const rejected: Rejection[] = picks
       .filter((p) => p.status === 'rejected')
-      .map((p) => ({ name: p.name, reasons: p.verdict?.reasons ?? ['Immagine non leggibile'] }));
+      .map((p) => ({
+        pickId: p.id,
+        name: p.name,
+        reasons: p.verdict?.reasons ?? ['Immagine non leggibile'],
+      }));
     for (let i = 0; i < ready.length; i++) {
       const item = ready[i];
       setProgress({ current: i + 1, total: ready.length, name: item.name });
       try {
         const outcome = await processOne(item.file);
         if ('texts' in outcome) found.push(outcome);
-        else rejected.push(outcome);
+        else rejected.push({ ...outcome, pickId: item.id });
       } catch (caught) {
         rejected.push({
+          pickId: item.id,
           name: item.name,
-          reasons: [caught instanceof Error ? caught.message : String(caught)],
+          reasons: [uiErrorMessage(caught)],
         });
       }
     }
+
+    // A photo rejected after OCR must stop saying "Pronta".
+    setPicks((current) =>
+      current.map((pick) => {
+        const rejection = rejected.find((item) => item.pickId === pick.id);
+        return rejection
+          ? {
+              ...pick,
+              status: 'rejected',
+              verdict: { ok: false, reasons: rejection.reasons, warnings: pick.verdict?.warnings ?? [] },
+            }
+          : pick;
+      }),
+    );
 
     // Duplicate week in batch: last photo wins, earlier draft dropped with notice.
     const deduped: Draft[] = [];
@@ -208,7 +244,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
       const existing = deduped.findIndex((d) => d.dates[0] === draft.dates[0]);
       if (existing >= 0) {
         dupNotices.push(
-          `Settimana ${draft.dates[0]}: usata l'ultima foto (${draft.sourceName}), scartata ${deduped[existing].sourceName}.`,
+          `Settimana ${shortDay(draft.dates[0])}: usata l'ultima foto (${draft.sourceName}), scartata ${deduped[existing].sourceName}.`,
         );
         deduped.splice(existing, 1);
       }
@@ -255,13 +291,13 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
         savedCount += 1;
         setDrafts((current) => current.map((d) => (d.id === draft.id ? { ...d, saved: true } : d)));
       } catch (caught) {
-        failed.push(`${draft.dates[0]}: ${caught instanceof Error ? caught.message : String(caught)}`);
+        failed.push(`${shortDay(draft.dates[0])}: ${uiErrorMessage(caught)}`);
       }
     }
 
     if (failed.length) {
       setSaveError(
-        `Salvate ${savedCount} settimane; non salvate: ${failed.join('; ')}. Puoi riprovare.`,
+        `Salvate ${savedCount} ${savedCount === 1 ? 'settimana' : 'settimane'}; non salvate: ${failed.join('; ')}. Puoi riprovare.`,
       );
       setStage('preview');
       return;
@@ -291,7 +327,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
     return (
       <>
         {rejections.map((r) => (
-          <Banner key={r.name} tone="error">
+          <Banner key={r.pickId} tone="error">
             {r.name}: {r.reasons.join('; ')}
           </Banner>
         ))}
@@ -304,12 +340,15 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
         {results.map(({ draft, result }) => (
           <Card
             key={draft.id}
-            title={`Anteprima · settimana ${draft.dates[0]} → ${draft.dates[6]}`}
+            title={`Anteprima · settimana ${shortDay(draft.dates[0])} → ${shortDay(draft.dates[6])}`}
           >
             <p className="muted">
               Foto: {draft.sourceName}. Controlla e correggi. I turni di{' '}
               {selected ? employeeLabel(selected) : selectedId} devono essere completi; le altre
               righe incomplete vengono salvate come «non letto».
+            </p>
+            <p className="muted">
+              OCR {seconds(draft.ms)} s · Totale foto→anteprima {seconds(draft.totalMs)} s.
             </p>
             {draft.warnings.map((w) => (
               <Banner key={w} tone="warn">
@@ -319,7 +358,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
             {draft.overlaps.length > 0 && (
               <Banner tone="warn">
                 Sostituisce {draft.overlaps.length === 1 ? 'l\'import' : 'gli import'}{' '}
-                {draft.overlaps.map((item) => `${item.firstDate} → ${item.lastDate}`).join(', ')}. Le date
+                {draft.overlaps.map((item) => `${shortDay(item.firstDate)} → ${shortDay(item.lastDate)}`).join(', ')}. Le date
                 sovrapposte vengono rimpiazzate in blocco.
               </Banner>
             )}
@@ -369,11 +408,14 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
             {result.blocking.length > 0 && (
               <Banner tone="error">
                 Completa i turni di {selected ? employeeLabel(selected) : selectedId} prima di salvare (
-                {result.blocking.length} celle in questa settimana).
+                {cellCount(result.blocking.length)} in questa settimana).
               </Banner>
             )}
             {result.unread > 0 && (
-              <p className="muted">{result.unread} celle non lette (le altre righe si salvano così).</p>
+              <p className="muted">
+                {result.unread === 1 ? '1 cella non letta' : `${result.unread} celle non lette`} (le altre
+                righe si salvano così).
+              </p>
             )}
             {draft.saved && <Banner tone="info">Settimana salvata.</Banner>}
           </Card>
@@ -382,7 +424,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
         {totalBlocking > 0 && (
           <Banner tone="error">
             Completa i turni di {selected ? employeeLabel(selected) : selectedId} in tutte le settimane prima di salvare
-            ({totalBlocking} celle).
+            ({cellCount(totalBlocking)}).
           </Banner>
         )}
         <div className="row">
@@ -391,7 +433,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
               ? 'Salvataggio…'
               : `Conferma import${results.length > 1 ? ` (${results.length} settimane)` : ''}`}
           </Button>
-          <Button variant="ghost" onClick={cancel}>
+          <Button variant="ghost" onClick={cancel} disabled={isSaving}>
             Annulla
           </Button>
         </div>
@@ -421,7 +463,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
 
       {pickNotice && <Banner tone="warn">{pickNotice}</Banner>}
       {rejections.map((r) => (
-        <Banner key={`${r.name}-${r.reasons.join()}`} tone="error">
+        <Banner key={r.pickId} tone="error">
           {r.name}: {r.reasons.join('; ')}
         </Banner>
       ))}
@@ -455,7 +497,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel }:
           onClick={() => void processAll()}
           disabled={readyCount === 0 || checkingCount > 0}
         >
-          Elabora {readyCount > 0 ? `${readyCount} foto` : ''}
+          Elabora{readyCount > 0 ? ` ${readyCount} foto` : ''}
         </Button>
         <Button variant="ghost" onClick={cancel}>
           Annulla

@@ -4,7 +4,7 @@ import Banner from '../components/Banner';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import { cellLine, shortDay } from './format';
-import { next7Dates, upcomingFrom } from './upcoming';
+import { next7Dates, overnightTail, upcomingFrom } from './upcoming';
 
 type Props = {
   cells: ShiftCell[];
@@ -27,21 +27,35 @@ export default function HomeView({ cells, now, onImport, onOpenCalendar }: Props
 
   const byDate = new Map(cells.map((cell) => [cell.date, cell]));
   const next7 = next7Dates(now);
-  const hasWeekData = next7.some((date) => byDate.has(date));
+  const next7Rows = next7.map((date) => ({
+    date,
+    cell: byDate.get(date) ?? overnightTail(cells, date, now),
+  }));
+  const hasWeekData = next7Rows.some((row) => row.cell);
 
   const weekCard = (state.mode === 'current' || state.mode === 'next') && hasWeekData && (
     <Card title="Prossimi 7 giorni">
       <ul className="week-home-list">
-        {next7.map((date) => {
-          const cell = byDate.get(date);
+        {next7Rows.map(({ date, cell }) => {
           const isToday = date === today;
+          const isTail = Boolean(cell && cell.date !== date);
           return (
             <li key={date} className={isToday ? 'week-home-row is-today' : 'week-home-row'}>
               <span className="wh-date">
                 {shortDay(date)}
                 {isToday && <span aria-hidden="true">· Oggi</span>}
               </span>
-              <span className="wh-value">{cell ? <CellValue cell={cell} /> : '—'}</span>
+              <span className="wh-value">
+                {cell ? (
+                  isTail ? (
+                    <span className="wh-tail">fino alle {cell.end}</span>
+                  ) : (
+                    <CellValue cell={cell} />
+                  )
+                ) : (
+                  '—'
+                )}
+              </span>
             </li>
           );
         })}
@@ -69,7 +83,7 @@ export default function HomeView({ cells, now, onImport, onOpenCalendar }: Props
 
           {upcoming.nextRest && (
             <p className="hero-rest">
-              Prossimo riposo: {shortDay(upcoming.nextRest.date)} · <CellValue cell={upcoming.nextRest} />
+              Prossimo giorno non lavorativo: {shortDay(upcoming.nextRest.date)} · <CellValue cell={upcoming.nextRest} />
             </p>
           )}
         </Card>

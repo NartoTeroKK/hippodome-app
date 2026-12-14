@@ -1,5 +1,6 @@
 import { addDays, toIsoDate } from '../../domain/dates';
 import type { ShiftCell } from '../../domain/home';
+import { intervalFor } from '../../domain/time';
 
 export type Upcoming = {
   /** First non-shift day (Riposo/Ferie/…) today or later, if loaded. */
@@ -26,4 +27,19 @@ export function upcomingFrom(now: Date, cells: ShiftCell[]): Upcoming {
 /** The next 7 calendar days including today (rolling, not Mon–Sun). */
 export function next7Dates(now: Date): string[] {
   return Array.from({ length: 7 }, (_, index) => toIsoDate(addDays(now, index)));
+}
+
+/**
+ * A night shift that started before `date`, is still running at `now`, and
+ * would otherwise leave the rolling row at "—" (AC-012).
+ */
+export function overnightTail(cells: ShiftCell[], date: string, now: Date): ShiftCell | null {
+  const [year, month, day] = date.split('-').map(Number);
+  const dayStart = new Date(year, month - 1, day);
+  for (const cell of cells) {
+    if (cell.kind !== 'shift' || !cell.start || !cell.end) continue;
+    const interval = intervalFor(cell.date, cell.start, cell.end);
+    if (interval.start < dayStart && interval.end > dayStart && now < interval.end) return cell;
+  }
+  return null;
 }

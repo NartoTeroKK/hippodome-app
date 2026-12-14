@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ShiftCell } from '../../domain/home';
-import { next7Dates, upcomingFrom } from './upcoming';
+import { next7Dates, overnightTail, upcomingFrom } from './upcoming';
 
 const cell = (date: string, kind: ShiftCell['kind'], value = ''): ShiftCell => ({
   date,
@@ -39,5 +39,32 @@ describe('next7Dates', () => {
 
   it('crosses month and year boundaries', () => {
     expect(next7Dates(new Date(2026, 11, 30)).slice(-2)).toEqual(['2027-01-04', '2027-01-05']);
+  });
+});
+
+describe('overnightTail (AC-012)', () => {
+  const night: ShiftCell = {
+    date: '2026-12-13',
+    kind: 'shift',
+    value: '',
+    start: '20:00',
+    end: '05:00',
+  };
+  const at = (hour: number) => new Date(2026, 11, 14, hour, 0);
+
+  it('returns the shift still running on the following day', () => {
+    expect(overnightTail([night], '2026-12-14', at(1))).toBe(night);
+  });
+
+  it('does not leak into a later day, a same-day shift or after the end', () => {
+    expect(overnightTail([night], '2026-12-15', at(1))).toBeNull();
+    const day: ShiftCell = { date: '2026-12-14', kind: 'shift', value: '', start: '08:00', end: '16:00' };
+    expect(overnightTail([day], '2026-12-14', at(9))).toBeNull();
+    expect(overnightTail([night], '2026-12-14', at(10))).toBeNull();
+  });
+
+  it('ignores non-shift and unread cells', () => {
+    expect(overnightTail([cell('2026-12-13', 'word', 'Riposo')], '2026-12-14', at(1))).toBeNull();
+    expect(overnightTail([cell('2026-12-13', 'unread')], '2026-12-14', at(1))).toBeNull();
   });
 });

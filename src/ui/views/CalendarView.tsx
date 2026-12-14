@@ -144,6 +144,9 @@ export default function CalendarView({ employees, imports, selectedId, now }: Pr
   function renderCell(date: string, weekdayIndex: number) {
     const cell = own.get(date);
     const mini = miniLabel(cell);
+    const summary = daySummary(cell);
+    const weekday = WEEKDAYS_IT[weekdayIndex];
+    const day = Number(date.slice(8));
     const classes = [
       'cal-cell',
       date === today ? 'cal-today' : '',
@@ -158,21 +161,26 @@ export default function CalendarView({ employees, imports, selectedId, now }: Pr
         className={classes}
         aria-pressed={date === selected}
         aria-current={date === today ? 'date' : undefined}
-        aria-label={`${shortDay(date)}: ${daySummary(cell)}`}
         onClick={() => setSelected(date)}
       >
-        {mode === 'week' && <span className="cal-weekday">{WEEKDAYS_IT[weekdayIndex]}</span>}
-        <span className="cal-daynum">{Number(date.slice(8))}</span>
+        {mode === 'week' && <span className="cal-weekday">{weekday}</span>}
+        {' '}
+        <span className="cal-daynum">{day}</span>
         {mini && (
-          <span className={cell?.kind === 'word' ? 'cal-mini cal-mini-rest' : 'cal-mini'}>{mini}</span>
+          <>
+            {' '}
+            <span className={cell?.kind === 'word' ? 'cal-mini cal-mini-rest' : 'cal-mini'}>{mini}</span>
+          </>
         )}
+        {/* Visible text stays the accessible-name source; full times are hidden text. */}
+        <span className="sr-only">{mini === summary ? '' : `: ${summary}`}</span>
       </button>
     );
   }
 
   return (
     <>
-      <Card>
+      <Card className="cal-card">
         <div className="row week-head">
           <Button variant="ghost" aria-label={`${moveLabel} precedente`} onClick={() => move(-1)}>
             ‹

@@ -13,11 +13,13 @@ import { cellsFor } from './ui/views/cells';
 import { shortDay } from './ui/views/format';
 import { dedupeHistory } from './ui/views/history';
 import Banner from './ui/components/Banner';
+import Button from './ui/components/Button';
 import Card from './ui/components/Card';
 import LoadingState from './ui/components/LoadingState';
 import LogoMark from './ui/components/LogoMark';
 import SegmentedControl from './ui/components/SegmentedControl';
 import TabBar, { type TabId } from './ui/components/TabBar';
+import { uiErrorMessage } from './ui/errors';
 import { parseThemePref, resolveTheme, THEME_STORAGE_KEY, type ThemePref } from './ui/theme';
 
 type View = 'home' | 'calendar' | 'settings' | 'import';
@@ -29,6 +31,7 @@ export default function App() {
   const [lastExportAt, setLastExportAt] = useState<string | null>(null);
   const [view, setView] = useState<View>('home');
   const [error, setError] = useState<string | null>(null);
+  const [initError, setInitError] = useState<string | null>(null);
   const [themePref, setThemePref] = useState<ThemePref>(() => {
     try {
       return parseThemePref(localStorage.getItem(THEME_STORAGE_KEY));
@@ -58,6 +61,27 @@ export default function App() {
     }
   }
 
+  // Tabs are separate views in one document: start each at the top.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view]);
+
+  // Re-render the hero/list while the app stays open (AC-012): the clock
+  // must cross midnight and a resumed PWA must not show a finished shift.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const tick = () => setTick((value) => value + 1);
+    const timer = window.setInterval(tick, 60_000);
+    const onVisibility = () => {
+      if (!document.hidden) tick();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
   async function refresh() {
     const snapshot = await storage().getSnapshot();
     setEmployees(snapshot.employees);
@@ -78,7 +102,7 @@ export default function App() {
         setLastExportAt(snapshot.lastExportAt);
       } catch (caught) {
         if (cancelled) return;
-        setError(caught instanceof Error ? caught.message : String(caught));
+        setInitError(uiErrorMessage(caught));
         setEmployees([]);
         setSelection(null);
       }
@@ -94,7 +118,7 @@ export default function App() {
       setSelection(employeeId);
       setView('home');
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(uiErrorMessage(caught));
     }
   }
 
@@ -107,12 +131,35 @@ export default function App() {
     );
   }
 
+  if (initError) {
+    return (
+      <main className="shell">
+        <header className="app-header splash-header">
+          <LogoMark size={56} className="logo-splash" />
+          <h1>Hippodome</h1>
+          <p className="muted">I dati sul telefono non sono accessibili.</p>
+        </header>
+        <Card title="Archivio non disponibile">
+          <Banner tone="error">{initError}</Banner>
+          <p className="muted">
+            Puoi riprovare. Se il problema continua, non cancellare i dati del sito.
+          </p>
+          <p className="row" style={{ marginTop: 'var(--space-3)' }}>
+            <Button variant="primary" onClick={() => window.location.reload()}>
+              Ricarica
+            </Button>
+          </p>
+        </Card>
+      </main>
+    );
+  }
+
   if (employees.length === 0) {
     return <RosterSetup onLoaded={(entries) => setEmployees(entries)} />;
   }
 
   if (selection === null) {
-    return <Onboarding employees={employees} onSelect={choose} />;
+    return <Onboarding employees={employees} onSelect={choose} error={error ?? undefined} />;
   }
 
   const selected = employees.find((employee) => employee.id === selection);

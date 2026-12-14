@@ -38,7 +38,7 @@ export function checkImageMeta(meta: ImageMeta): CompatVerdict {
     reasons.push('File troppo grande (oltre 30 MB)');
   }
   if (meta.width < meta.height) {
-    reasons.push('Foto verticale: ruota il telefono in orizzontale');
+    reasons.push('Foto verticale: scatta la foto in orizzontale');
   }
   const longSide = Math.max(meta.width, meta.height);
   if (longSide < MIN_LONG_SIDE) {

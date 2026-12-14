@@ -40,7 +40,7 @@ export default function RosterSetup({ onLoaded }: Props) {
 
   return (
     <main className="shell">
-      <header className="app-header">
+      <header className="app-header splash-header">
         <LogoMark size={56} className="logo-splash" />
         <h1>Hippodome</h1>
         <p className="muted">Sblocca l'elenco del personale. La password si inserisce una sola volta.</p>

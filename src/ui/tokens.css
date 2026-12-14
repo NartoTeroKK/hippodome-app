@@ -21,6 +21,8 @@
   --accent-2: oklch(0.52 0.12 172);
   --accent-2-fg: oklch(1 0 0);
   --accent-2-soft: oklch(0.52 0.12 172 / 0.14);
+  /* Teal text on the soft tint must reach AA at 12px (Lighthouse 4.16 → 4.5+). */
+  --accent-2-ink: oklch(0.46 0.12 172);
   /* Brand gold: logo fills/marks only (never small text — fails AA on light) */
   --accent-gold: oklch(0.78 0.16 82);
   --warn: oklch(0.62 0.14 75);
@@ -91,6 +93,7 @@
   --accent-2: oklch(0.75 0.11 172);
   --accent-2-fg: oklch(0.16 0.02 172);
   --accent-2-soft: oklch(0.75 0.11 172 / 0.18);
+  --accent-2-ink: var(--accent-2);
   --accent-gold: oklch(0.78 0.16 82);
   --warn: oklch(0.78 0.13 80);
   --warn-soft: oklch(0.78 0.13 80 / 0.16);
@@ -101,6 +104,10 @@
   --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.3);
   --shadow: 0 2px 10px hsl(0 0% 0% / 0.35);
 }
+
+/* The pre-paint script always sets data-theme; keep native controls in the
+ * same scheme as the app when the user overrides the OS. */
+:root[data-theme='light'] { color-scheme: light; }
 
 /* Wider shell on larger screens (mobile-first: base = phone) */
 @media (min-width: 1024px) {

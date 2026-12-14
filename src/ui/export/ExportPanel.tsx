@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { clock } from '../../domain/clock';
 import { toIsoDate } from '../../domain/dates';
 import { storage } from '../../storage/client';
 import Banner from '../components/Banner';
 import Button from '../components/Button';
 import Card from '../components/Card';
+import { uiErrorMessage } from '../errors';
 import { exportReminder } from './reminder';
 
 type Props = {
@@ -15,7 +17,7 @@ type Props = {
 export default function ExportPanel({ lastExportAt, hasData, onExported }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const reminder = exportReminder(lastExportAt, hasData, new Date());
+  const reminder = exportReminder(lastExportAt, hasData, clock.now());
 
   async function download() {
     setBusy(true);
@@ -34,7 +36,7 @@ export default function ExportPanel({ lastExportAt, hasData, onExported }: Props
       await storage().touchExportedAt(at);
       onExported(at);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(uiErrorMessage(caught));
     } finally {
       setBusy(false);
     }
