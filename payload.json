@@ -1,0 +1,149 @@
+{
+  "generatedAt": "2026-12-14T16:05:19.390Z",
+  "budgetBytes": 31457280,
+  "totalBytes": 28131758,
+  "totalMB": 26.829,
+  "withinBudget": true,
+  "entries": [
+    {
+      "path": "assets/CalendarView-a6zpKXBe.js",
+      "bytes": 6616
+    },
+    {
+      "path": "assets/ExportPanel-BhFos47D.js",
+      "bytes": 1542
+    },
+    {
+      "path": "assets/ImportFlow-DOUV3OFZ.js",
+      "bytes": 21263
+    },
+    {
+      "path": "assets/RestoreControl-CWJFYuci.js",
+      "bytes": 1327
+    },
+    {
+      "path": "assets/RosterSetup-BQ-eT10q.js",
+      "bytes": 4029
+    },
+    {
+      "path": "assets/index-BNHP72MX.css",
+      "bytes": 19076
+    },
+    {
+      "path": "assets/index-CTYq0jES.js",
+      "bytes": 244430
+    },
+    {
+      "path": "icon-180.png",
+      "bytes": 4452
+    },
+    {
+      "path": "icon-192.png",
+      "bytes": 4803
+    },
+    {
+      "path": "icon-512.png",
+      "bytes": 17736
+    },
+    {
+      "path": "icon.svg",
+      "bytes": 576
+    },
+    {
+      "path": "index.html",
+      "bytes": 1498
+    },
+    {
+      "path": "manifest.webmanifest",
+      "bytes": 602
+    },
+    {
+      "path": "models/det.onnx",
+      "bytes": 4745517
+    },
+    {
+      "path": "models/dict.txt",
+      "bytes": 26249
+    },
+    {
+      "path": "models/rec.onnx",
+      "bytes": 10857958
+    },
+    {
+      "path": "robots.txt",
+      "bytes": 26
+    },
+    {
+      "path": "roster.enc.json",
+      "bytes": 1317
+    },
+    {
+      "path": "storage-worker.js",
+      "bytes": 14356
+    },
+    {
+      "path": "sw.js",
+      "bytes": 4711
+    },
+    {
+      "path": "vendor/ort/VERSION",
+      "bytes": 48
+    },
+    {
+      "path": "vendor/ort/ort-wasm-simd-threaded.mjs",
+      "bytes": 24618
+    },
+    {
+      "path": "vendor/ort/ort-wasm-simd-threaded.wasm",
+      "bytes": 11246032
+    },
+    {
+      "path": "vendor/ort/ort.wasm.min.mjs",
+      "bytes": 48904
+    },
+    {
+      "path": "vendor/ppocr/ppocr.js",
+      "bytes": 8834
+    },
+    {
+      "path": "vendor/wa-sqlite/LICENSE",
+      "bytes": 1073
+    },
+    {
+      "path": "vendor/wa-sqlite/VERSION",
+      "bytes": 42
+    },
+    {
+      "path": "vendor/wa-sqlite/dist/wa-sqlite.mjs",
+      "bytes": 123507
+    },
+    {
+      "path": "vendor/wa-sqlite/dist/wa-sqlite.wasm",
+      "bytes": 610649
+    },
+    {
+      "path": "vendor/wa-sqlite/src/FacadeVFS.js",
+      "bytes": 17977
+    },
+    {
+      "path": "vendor/wa-sqlite/src/VFS.js",
+      "bytes": 4445
+    },
+    {
+      "path": "vendor/wa-sqlite/src/examples/OPFSCoopSyncVFS.js",
+      "bytes": 24491
+    },
+    {
+      "path": "vendor/wa-sqlite/src/sqlite-api.js",
+      "bytes": 31751
+    },
+    {
+      "path": "vendor/wa-sqlite/src/sqlite-constants.js",
+      "bytes": 11247
+    },
+    {
+      "path": "version.json",
+      "bytes": 56
+    }
+  ]
+}
