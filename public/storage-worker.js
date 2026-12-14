@@ -7,6 +7,10 @@
  * Vendored files are served under ./vendor/wa-sqlite/ and imported relative to
  * this worker, which keeps the build bundler-free for the vendor and correct
  * under GitHub Pages' project subpath.
+ *
+ * Deploy note: this is a stable-named asset. For one launch after a deploy the
+ * old service worker can still serve the previous copy, so new messages must
+ * stay additive and `init` must remain readable by the previous client.
  */
 const DB_FILE = 'hippodome.db';
 const BACKUP_FILE = `${DB_FILE}.bak`;
@@ -185,6 +189,12 @@ async function readEmployees() {
   return rows.map(([id, name, match, weeklyHours]) => ({ id, name, match, weeklyHours }));
 }
 
+/** Overlap checks only need the range: never load the cell corpus for them. */
+async function readImportRanges() {
+  const rows = await all('SELECT id, first_date, last_date FROM imports ORDER BY first_date, id');
+  return rows.map(([id, firstDate, lastDate]) => ({ id, firstDate, lastDate }));
+}
+
 async function readImports() {
   const imports = await all('SELECT id, first_date, last_date, created_at FROM imports ORDER BY first_date, id');
   const cells = await all(
@@ -205,12 +215,42 @@ async function readImports() {
   }));
 }
 
+/** Multi-row insert keeps one prepare/step per chunk instead of per cell. */
+const CELL_CHUNK = 100;
+
+async function insertCells(importId, cells) {
+  for (let start = 0; start < cells.length; start += CELL_CHUNK) {
+    const chunk = cells.slice(start, start + CELL_CHUNK);
+    const values = chunk.map(() => '(?,?,?,?,?,?,?)').join(',');
+    const params = [];
+    for (const cell of chunk) {
+      params.push(
+        importId,
+        cell.employeeId,
+        cell.date,
+        cell.kind,
+        cell.value ?? '',
+        cell.start ?? '',
+        cell.end ?? '',
+      );
+    }
+    await run(
+      `INSERT INTO cells(import_id, employee_id, date, kind, value, start, end) VALUES ${values}`,
+      params,
+    );
+  }
+}
+
+async function deleteImports(ids) {
+  if (!ids.length) return;
+  const placeholders = ids.map(() => '?').join(',');
+  await run(`DELETE FROM imports WHERE id IN (${placeholders})`, ids);
+}
+
 async function saveImport(record, removeIds = []) {
   let importId = null;
   await tx(async () => {
-    for (const removeId of removeIds) {
-      await run('DELETE FROM imports WHERE id = ?', [removeId]);
-    }
+    await deleteImports(removeIds);
     await run('INSERT INTO imports(first_date, last_date, created_at) VALUES (?, ?, ?)', [
       record.firstDate,
       record.lastDate,
@@ -218,13 +258,7 @@ async function saveImport(record, removeIds = []) {
     ]);
     const [row] = await all('SELECT last_insert_rowid()');
     importId = row[0];
-    for (const cell of record.cells) {
-      await run(
-        `INSERT INTO cells(import_id, employee_id, date, kind, value, start, end)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [importId, cell.employeeId, cell.date, cell.kind, cell.value ?? '', cell.start ?? '', cell.end ?? ''],
-      );
-    }
+    await insertCells(importId, record.cells);
   });
   return { importId, cells: record.cells.length };
 }
@@ -235,7 +269,8 @@ async function exportDb() {
   return readBytes(root, DB_FILE);
 }
 
-async function importDb(bytes) {
+async function importDb(input) {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   await close();
   const root = await navigator.storage.getDirectory();
 
@@ -308,15 +343,28 @@ async function reset() {
   }
 }
 
+async function readSnapshot() {
+  const [employees, imports, selection, lastExport] = await Promise.all([
+    readEmployees(),
+    readImports(),
+    all('SELECT employee_id FROM selection WHERE id = 1'),
+    all("SELECT value FROM meta WHERE key = 'last_export_at'"),
+  ]);
+  return {
+    employees,
+    imports,
+    selection: selection[0]?.[0] ?? null,
+    lastExportAt: lastExport[0]?.[0] ?? null,
+  };
+}
+
 async function handle(type, payload) {
   switch (type) {
     case 'ping':
       return { pong: true };
     case 'init': {
       await open();
-      const employees = await readEmployees();
-      const selection = await all('SELECT employee_id FROM selection WHERE id = 1');
-      return { employees, selection: selection[0]?.[0] ?? null };
+      return readSnapshot();
     }
     case 'getEmployees':
       await open();
@@ -357,20 +405,13 @@ async function handle(type, payload) {
       await open();
       return { imports: await readImports() };
     }
+    case 'getImportRanges': {
+      await open();
+      return { ranges: await readImportRanges() };
+    }
     case 'getSnapshot': {
       await open();
-      const [employees, imports, selection, lastExport] = await Promise.all([
-        readEmployees(),
-        readImports(),
-        all('SELECT employee_id FROM selection WHERE id = 1'),
-        all("SELECT value FROM meta WHERE key = 'last_export_at'"),
-      ]);
-      return {
-        employees,
-        imports,
-        selection: selection[0]?.[0] ?? null,
-        lastExportAt: lastExport[0]?.[0] ?? null,
-      };
+      return readSnapshot();
     }
     case 'getLastExportAt': {
       await open();
@@ -390,7 +431,7 @@ async function handle(type, payload) {
       return { bytes };
     }
     case 'importDb': {
-      return importDb(new Uint8Array(payload.bytes));
+      return importDb(payload.bytes);
     }
     case 'reset': {
       await reset();

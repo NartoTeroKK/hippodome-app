@@ -22,6 +22,21 @@ describe('upcomingFrom', () => {
     const cells = [cell('2026-12-12', 'word', 'Riposo'), cell('2026-12-14', 'empty')];
     expect(upcomingFrom(now, cells).nextRest).toBeNull();
   });
+
+  it('returns the earliest rest regardless of input order', () => {
+    const cells = [
+      cell('2026-12-20', 'word', 'Ferie'),
+      cell('2026-12-15', 'word', 'Riposo'),
+      cell('2026-12-14', 'shift'),
+    ];
+    expect(upcomingFrom(now, cells).nextRest?.date).toBe('2026-12-15');
+  });
+
+  it('includes a rest day that is today', () => {
+    expect(upcomingFrom(now, [cell('2026-12-13', 'word', 'Riposo')]).nextRest?.date).toBe(
+      '2026-12-13',
+    );
+  });
 });
 
 describe('next7Dates', () => {

@@ -1,4 +1,5 @@
 /** Shift intervals: overnight rule (ASM-002) and instant adjacency (ASM-003). */
+import { addDays, toIsoDate } from './dates';
 
 export type Interval = { start: Date; end: Date };
 
@@ -58,8 +59,14 @@ export function colleaguesFor(
   others: ShiftLike[],
 ): Array<{ employeeId: string; shift: ShiftLike; interval: Interval }> {
   const ownInterval = intervalFor(own.date, own.start, own.end);
+  // A shift lasts <24 h (ASM-002), so only the own date ±1 day can intersect
+  // or touch it: day-2 ends before own start, day+2 starts after own end.
+  const [year, month, day] = own.date.split('-').map(Number);
+  const anchor = new Date(year, month - 1, day);
+  const from = toIsoDate(addDays(anchor, -1));
+  const to = toIsoDate(addDays(anchor, 1));
   return others
-    .filter((shift) => shift.employeeId !== own.employeeId)
+    .filter((shift) => shift.employeeId !== own.employeeId && shift.date >= from && shift.date <= to)
     .map((shift) => ({
       employeeId: shift.employeeId,
       shift,

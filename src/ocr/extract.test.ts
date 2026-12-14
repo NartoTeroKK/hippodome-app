@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { toIsoDate } from '../domain/dates';
 import {
   extractCells,
+  findWeekStart,
   fold,
   MissingAnchorsError,
+  MissingDatesError,
   type Point,
   type RosterLike,
   type Token,
@@ -62,6 +65,17 @@ describe('fold and header anchors', () => {
 describe('extractCells (FR-003)', () => {
   it('returns 56 cells for an 8-entry roster', () => {
     expect(extractCells(baseTokens(), ROSTER).cells).toHaveLength(56);
+  });
+
+  it('reports the column anchors and row order', () => {
+    const extraction = extractCells(baseTokens(), ROSTER);
+    expect(extraction.anchors).toEqual({
+      xs: HEADER_X,
+      headerY: HEADER_Y,
+      rowSpacing: 50,
+      colSpacing: 100,
+    });
+    expect(extraction.rows).toEqual(ROSTER.map((entry) => entry.id));
   });
 
   it('pairs two times into a shift, including overnight', () => {
@@ -125,5 +139,28 @@ describe('extractCells (FR-003)', () => {
     const cells = extractCells(tokens, ROSTER).cells;
     expect(cells).toHaveLength(56);
     expect(cells.filter((cell) => cell.employeeId === 'e6').every((cell) => cell.kind === 'unread')).toBe(true);
+  });
+
+  it('chooses the majority word when a cell has several word tokens', () => {
+    const tokens = baseTokens();
+    tokens.push(token('Riposo', 400, ROW_Y[0]), token('Riposo', 410, ROW_Y[0]), token('Ferie', 408, ROW_Y[0]));
+    expect(cellOf(extractCells(tokens, ROSTER).cells, 'e1', 2)).toMatchObject({
+      kind: 'word',
+      value: 'Riposo',
+    });
+  });
+});
+
+describe('findWeekStart (FR-007)', () => {
+  it('takes the leftmost date above the headers and ignores the boundary row', () => {
+    const tokens = baseTokens();
+    tokens.push(token('01-nov', 800, 60), token('26-ott', 200, 60), token('15-dic', 100, 95));
+    expect(toIsoDate(findWeekStart(tokens, HEADER_Y, new Date(2026, 11, 13)))).toBe('2026-10-26');
+  });
+
+  it('throws when no date is above the headers', () => {
+    const tokens = baseTokens();
+    tokens.push(token('26-ott', 200, 95));
+    expect(() => findWeekStart(tokens, HEADER_Y, new Date(2026, 11, 13))).toThrow(MissingDatesError);
   });
 });

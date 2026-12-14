@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { toIsoDate } from '../../domain/dates';
 import { homeState, type ShiftCell } from '../../domain/home';
 import Banner from '../components/Banner';
@@ -21,17 +22,21 @@ function CellValue({ cell }: { cell: ShiftCell }) {
 }
 
 export default function HomeView({ cells, now, onImport, onOpenCalendar }: Props) {
-  const state = homeState(now, cells);
-  const upcoming = upcomingFrom(now, cells);
+  const state = useMemo(() => homeState(now, cells), [now, cells]);
+  const upcoming = useMemo(() => upcomingFrom(now, cells), [now, cells]);
   const today = toIsoDate(now);
 
-  const byDate = new Map(cells.map((cell) => [cell.date, cell]));
-  const next7 = next7Dates(now);
-  const next7Rows = next7.map((date) => ({
-    date,
-    cell: byDate.get(date) ?? overnightTail(cells, date, now),
-  }));
-  const hasWeekData = next7Rows.some((row) => row.cell);
+  const byDate = useMemo(() => new Map(cells.map((cell) => [cell.date, cell])), [cells]);
+  const next7 = useMemo(() => next7Dates(now), [now]);
+  const next7Rows = useMemo(
+    () =>
+      next7.map((date) => ({
+        date,
+        cell: byDate.get(date) ?? overnightTail(cells, date, now),
+      })),
+    [next7, byDate, cells, now],
+  );
+  const hasWeekData = useMemo(() => next7Rows.some((row) => row.cell), [next7Rows]);
 
   const weekCard = (state.mode === 'current' || state.mode === 'next') && hasWeekData && (
     <Card title="Prossimi 7 giorni">

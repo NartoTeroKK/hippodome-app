@@ -5,7 +5,7 @@
  * Loading is lazy: the 15.63 MB model set is fetched on the first import.
  */
 import type { Token } from './extract';
-import { rgbaToRgb, targetSize } from './preprocess';
+import { rgbaToRgbInPlace, targetSize } from './preprocess';
 
 type OrtLike = {
   env: { wasm: { wasmPaths: string; numThreads: number; simd: boolean } };
@@ -89,7 +89,11 @@ export async function recognizeImage(
   context.drawImage(source, 0, 0, size.width, size.height);
 
   const data = context.getImageData(0, 0, size.width, size.height);
-  const rgb = rgbaToRgb(data.data, size.width * size.height);
+  // The backing store is only needed for the pixel copy; release it before
+  // the (long) wasm inference so it is not kept alive by the canvas element.
+  canvas.width = 0;
+  canvas.height = 0;
+  const rgb = rgbaToRgbInPlace(data.data, size.width * size.height);
   const engine = await loadOcrEngine();
   const started = performance.now();
   const { results } = await engine.recognize(rgb, size.width, size.height);

@@ -20,6 +20,26 @@ export function rgbaToRgb(data: Uint8ClampedArray | Uint8Array, pixels: number):
   return out;
 }
 
+/**
+ * Compacts RGBA to RGB inside the same buffer (no second allocation).
+ * Forward compaction is safe: every destination byte is written after the
+ * source byte at that index has been read, and `3*i <= 4*i`.
+ * The source pixels are no longer valid after the call.
+ */
+export function rgbaToRgbInPlace(
+  data: Uint8ClampedArray | Uint8Array,
+  pixels: number,
+): Uint8Array {
+  const rgb = new Uint8Array(data.buffer, data.byteOffset, pixels * 3);
+  for (let i = 0, j = 0; i < pixels; i += 1, j += 3) {
+    const src = i * 4;
+    rgb[j] = data[src];
+    rgb[j + 1] = data[src + 1];
+    rgb[j + 2] = data[src + 2];
+  }
+  return rgb;
+}
+
 /** Detector geometry: shortest side to 736, rounded up to a multiple of 32. */
 export function detShape(width: number, height: number): {
   rw: number;

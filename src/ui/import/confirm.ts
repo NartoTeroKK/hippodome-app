@@ -40,10 +40,27 @@ export function cellText(cell: Pick<Cell, 'kind' | 'value' | 'start' | 'end'>): 
   return '';
 }
 
-export function isValidCell(cell: Cell): boolean {
+export function cellsFromTexts(texts: Record<string, string>): Cell[] {
+  return Object.entries(texts).map(([key, text]) => {
+    const [employeeId, date] = key.split('|');
+    return { employeeId, date, ...parseCellInput(text) };
+  });
+}
+
+export function isValidCell(cell: Pick<Cell, 'kind' | 'value' | 'start' | 'end'>): boolean {
   if (cell.kind === 'shift') return Boolean(cell.start && cell.end);
   if (cell.kind === 'word') return Boolean(cell.value.trim());
   return false;
+}
+
+/** Selected-row blocking count from the editable texts (AC-008). */
+export function countBlocking(texts: Record<string, string>, employeeId: string): number {
+  const prefix = `${employeeId}|`;
+  let count = 0;
+  for (const [key, text] of Object.entries(texts)) {
+    if (key.startsWith(prefix) && !isValidCell(parseCellInput(text))) count += 1;
+  }
+  return count;
 }
 
 /**

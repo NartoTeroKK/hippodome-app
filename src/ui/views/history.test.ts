@@ -27,4 +27,9 @@ describe('dedupeHistory', () => {
     dedupeHistory(input);
     expect(input.map((r) => r.id)).toEqual([2, 1]);
   });
+
+  it('keeps distinct ranges that share the first date', () => {
+    const input = [rec(1, '2026-10-26', '2026-10-28'), rec(2, '2026-10-26', '2026-11-01')];
+    expect(dedupeHistory(input).map((r) => r.id)).toEqual([1, 2]);
+  });
 });

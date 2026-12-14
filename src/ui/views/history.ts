@@ -6,10 +6,13 @@ import type { ImportRecord } from '../../storage/types';
  * same week (e.g. dev-profile test saves); the list should not repeat them.
  */
 export function dedupeHistory(imports: ImportRecord[]): ImportRecord[] {
+  const seen = new Set<string>();
   return [...imports]
     .sort((a, b) => b.firstDate.localeCompare(a.firstDate))
-    .filter(
-      (item, index, arr) =>
-        arr.findIndex((o) => o.firstDate === item.firstDate && o.lastDate === item.lastDate) === index,
-    );
+    .filter((item) => {
+      const key = `${item.firstDate}|${item.lastDate}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 }

@@ -14,3 +14,7 @@ export function cellLine(cell: ShiftCell): string {
   if (cell.kind === 'unread') return 'non letto';
   return '—';
 }
+
+export function cellCount(count: number): string {
+  return `${count} ${count === 1 ? 'cella' : 'celle'}`;
+}

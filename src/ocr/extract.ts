@@ -54,6 +54,28 @@ export const DAY_NAMES = [
   'domenica',
 ] as const;
 
+type BoxMetrics = { cx: number; cy: number; width: number; height: number };
+
+/** One pass over the four box points: centre, width and height. */
+function boxMetrics(box: Point[]): BoxMetrics {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let sumX = 0;
+  let sumY = 0;
+  for (const [x, y] of box) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    sumX += x;
+    sumY += y;
+  }
+  const count = box.length || 1;
+  return { cx: sumX / count, cy: sumY / count, width: maxX - minX, height: maxY - minY };
+}
+
 /** Row anchor supplied by the local roster (never in the public bundle). */
 export type RosterLike = { id: string; match: string };
 
@@ -111,11 +133,6 @@ export function edit1(a: string, b: string): boolean {
   return true;
 }
 
-const centerX = (box: Point[]) => box.reduce((sum, p) => sum + p[0], 0) / box.length;
-const centerY = (box: Point[]) => box.reduce((sum, p) => sum + p[1], 0) / box.length;
-const boxWidth = (box: Point[]) => Math.max(...box.map((p) => p[0])) - Math.min(...box.map((p) => p[0]));
-const boxHeight = (box: Point[]) => Math.max(...box.map((p) => p[1])) - Math.min(...box.map((p) => p[1]));
-
 const normalizeTime = (hours: string, minutes: string) =>
   `${String(Number(hours)).padStart(2, '0')}:${minutes}`;
 
@@ -146,17 +163,16 @@ export function matchWord(text: string): { value: string; known: boolean } | nul
   return null;
 }
 
-function tokenTimes(token: Token): Candidate[] {
+function tokenTimes(token: Token, metrics: BoxMetrics): Candidate[] {
   const matches = [...token.text.matchAll(TIME_RE)];
   if (!matches.length) return [];
-  const startX = centerX(token.box) - boxWidth(token.box) / 2;
-  const width = boxWidth(token.box);
+  const startX = metrics.cx - metrics.width / 2;
   return matches.map((match, index) => ({
     kind: 'time' as const,
     value: normalizeTime(match[1], match[2]),
-    x: startX + (width * (index + 0.5)) / matches.length,
-    y: centerY(token.box),
-    area: (boxWidth(token.box) * boxHeight(token.box)) / matches.length,
+    x: startX + (metrics.width * (index + 0.5)) / matches.length,
+    y: metrics.cy,
+    area: (metrics.width * metrics.height) / matches.length,
     text: token.text,
     score: token.score ?? 0,
   }));
@@ -167,16 +183,16 @@ export function findColumns(tokens: Token[]): { xs: number[]; headerY: number } 
   const found = new Map<string, { y: number; x: number }>();
   for (const token of tokens) {
     const folded = fold(token.text);
-    for (const day of DAY_NAMES) {
-      const matches =
-        folded === day ||
-        folded.startsWith(day) ||
-        (folded.length >= 5 && edit1(folded, day));
-      if (!matches) continue;
-      const y = centerY(token.box);
-      const current = found.get(day);
-      if (!current || y < current.y) found.set(day, { y, x: centerX(token.box) });
-    }
+    const day = DAY_NAMES.find(
+      (name) =>
+        folded === name ||
+        folded.startsWith(name) ||
+        (folded.length >= 5 && edit1(folded, name)),
+    );
+    if (!day) continue;
+    const { cx, cy } = boxMetrics(token.box);
+    const current = found.get(day);
+    if (!current || cy < current.y) found.set(day, { y: cy, x: cx });
   }
   const missing = DAY_NAMES.filter((day) => !found.has(day));
   if (missing.length) throw new MissingAnchorsError([...missing]);
@@ -194,8 +210,10 @@ export function findRows(
   const rows = new Map<string, { y: number; score: number }>();
   for (const token of tokens) {
     const employeeId = matchOf(fold(token.text));
-    if (!employeeId || centerX(token.box) >= leftLimit) continue;
-    const candidate = { y: centerY(token.box), score: token.score ?? 0 };
+    if (!employeeId) continue;
+    const { cx, cy } = boxMetrics(token.box);
+    if (cx >= leftLimit) continue;
+    const candidate = { y: cy, score: token.score ?? 0 };
     const current = rows.get(employeeId);
     if (!current || candidate.score > current.score) rows.set(employeeId, candidate);
   }
@@ -210,8 +228,8 @@ export function collectCells(
   rows: { employeeId: string; y: number }[],
   headerY: number,
   rowSpacing: number,
+  colSpacing = median(xs.slice(1).map((x, i) => x - xs[i])),
 ): { cells: Map<string, Candidate[]>; dropped: Record<string, number>; colSpacing: number } {
-  const colSpacing = median(xs.slice(1).map((x, i) => x - xs[i]));
   const xLeft = xs[0] - 0.5 * colSpacing;
   const xRight = xs[xs.length - 1] + 0.5 * colSpacing;
   const rowYs = rows.map((row) => row.y);
@@ -224,34 +242,35 @@ export function collectCells(
   for (const token of tokens) {
     const text = token.text.trim();
     const word = matchWord(text);
+    const metrics = boxMetrics(token.box);
     const candidates: Candidate[] = word
       ? [{
           kind: 'word',
           value: word.value,
           known: word.known,
-          x: centerX(token.box),
-          y: centerY(token.box),
-          area: boxWidth(token.box) * boxHeight(token.box),
+          x: metrics.cx,
+          y: metrics.cy,
+          area: metrics.width * metrics.height,
           text,
           score: token.score ?? 0,
         }]
-      : tokenTimes(token);
+      : tokenTimes(token, metrics);
     if (!candidates.length) continue;
 
-    const x = centerX(token.box);
-    const y = centerY(token.box);
-    if (!(x >= xLeft && x <= xRight && y >= yTop && y <= yBottom)) {
+    if (!(metrics.cx >= xLeft && metrics.cx <= xRight && metrics.cy >= yTop && metrics.cy <= yBottom)) {
       dropped['outside roster'] = (dropped['outside roster'] ?? 0) + 1;
       continue;
     }
-    const rowIndex = nearestIndex(rowYs, y);
-    const colIndex = nearestIndex(xs, x);
-    if (Math.abs(y - rowYs[rowIndex]) > 0.72 * rowSpacing || Math.abs(x - xs[colIndex]) > 0.72 * colSpacing) {
+    const rowIndex = nearestIndex(rowYs, metrics.cy);
+    const colIndex = nearestIndex(xs, metrics.cx);
+    if (Math.abs(metrics.cy - rowYs[rowIndex]) > 0.72 * rowSpacing || Math.abs(metrics.cx - xs[colIndex]) > 0.72 * colSpacing) {
       dropped['too far from anchor'] = (dropped['too far from anchor'] ?? 0) + 1;
       continue;
     }
     const key = `${rows[rowIndex].employeeId}|${colIndex}`;
-    cells.set(key, [...(cells.get(key) ?? []), ...candidates]);
+    const list = cells.get(key);
+    if (list) list.push(...candidates);
+    else cells.set(key, candidates);
   }
   return { cells, dropped, colSpacing };
 }
@@ -332,7 +351,7 @@ export function extractCells(tokens: Token[], roster: RosterLike[]): Extraction 
   if (rows.length < 2) throw new TooFewRowsError();
 
   const rowSpacing = median(rows.slice(1).map((row, i) => row.y - rows[i].y));
-  const { cells, dropped } = collectCells(tokens, xs, rows, headerY, rowSpacing);
+  const { cells, dropped } = collectCells(tokens, xs, rows, headerY, rowSpacing, colSpacing);
   const rowIds = new Set(rows.map((row) => row.employeeId));
 
   const out: ExtractedCell[] = [];
@@ -378,13 +397,19 @@ function mostCommon(candidates: Candidate[]): Candidate {
   const counts = new Map<string, { count: number; candidate: Candidate }>();
   for (const candidate of candidates) {
     const entry = counts.get(candidate.value);
-    counts.set(candidate.value, { count: (entry?.count ?? 0) + 1, candidate });
+    if (entry) {
+      entry.count += 1;
+      entry.candidate = candidate;
+    } else {
+      counts.set(candidate.value, { count: 1, candidate });
+    }
   }
-  return [...counts.values()].sort((a, b) => b.count - a.count)[0].candidate;
+  let best: { count: number; candidate: Candidate } | null = null;
+  for (const entry of counts.values()) {
+    if (!best || entry.count > best.count) best = entry;
+  }
+  return best!.candidate;
 }
-
-const centerXOf = (box: Point[]) => box.reduce((sum, p) => sum + p[0], 0) / box.length;
-const centerYOf = (box: Point[]) => box.reduce((sum, p) => sum + p[1], 0) / box.length;
 
 export class MissingDatesError extends Error {
   constructor() {
@@ -398,10 +423,14 @@ export class MissingDatesError extends Error {
  * The leftmost date above the headers is the Monday of the imported week.
  */
 export function findWeekStart(tokens: Token[], headerY: number, now: Date): Date {
-  const candidates = tokens
-    .map((token) => ({ parsed: parseDayMonth(token.text), x: centerXOf(token.box), y: centerYOf(token.box) }))
-    .filter((c) => c.parsed && c.y < headerY - 5)
-    .sort((a, b) => a.x - b.x);
+  const candidates: { parsed: ReturnType<typeof parseDayMonth>; x: number }[] = [];
+  for (const token of tokens) {
+    const { cx, cy } = boxMetrics(token.box);
+    if (cy >= headerY - 5) continue;
+    const parsed = parseDayMonth(token.text);
+    if (parsed) candidates.push({ parsed, x: cx });
+  }
   if (!candidates.length) throw new MissingDatesError();
+  candidates.sort((a, b) => a.x - b.x);
   return nearestYear(candidates[0].parsed!, now);
 }

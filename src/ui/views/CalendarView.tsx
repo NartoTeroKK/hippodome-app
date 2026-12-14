@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { colleaguesFor, intervalFor, type Interval } from '../../domain/time';
 import { toIsoDate } from '../../domain/dates';
 import { moveWeeks, weekDates } from '../../domain/week';
@@ -95,19 +95,42 @@ export default function CalendarView({ employees, imports, selectedId, now }: Pr
   const [mode, setMode] = useState<Mode>('week');
   const [selected, setSelected] = useState(today);
 
-  const own = new Map(cellsFor(imports, selectedId).map((cell) => [cell.date, cell]));
-  const others = allCells(imports)
-    .filter((cell) => cell.employeeId !== selectedId && cell.kind === 'shift' && cell.start && cell.end)
-    .map((cell) => ({ employeeId: cell.employeeId, date: cell.date, start: cell.start, end: cell.end }));
-  const labelOf = (id: string) => {
-    const employee = employees.find((item) => item.id === id);
-    return employee ? employeeLabel(employee) : id;
-  };
+  const own = useMemo(
+    () => new Map(cellsFor(imports, selectedId).map((cell) => [cell.date, cell])),
+    [imports, selectedId],
+  );
+  const others = useMemo(
+    () =>
+      allCells(imports)
+        .filter(
+          (cell) =>
+            cell.employeeId !== selectedId && cell.kind === 'shift' && cell.start && cell.end,
+        )
+        .map((cell) => ({ employeeId: cell.employeeId, date: cell.date, start: cell.start, end: cell.end })),
+    [imports, selectedId],
+  );
+  const employeeById = useMemo(
+    () => new Map(employees.map((employee) => [employee.id, employee])),
+    [employees],
+  );
+  const labelOf = useCallback(
+    (id: string) => {
+      const employee = employeeById.get(id);
+      return employee ? employeeLabel(employee) : id;
+    },
+    [employeeById],
+  );
 
-  const week = weekDates(anchor);
-  const grid = monthGrid(anchor);
-  const visibleDates = mode === 'week' ? week : grid.filter((d): d is string => d !== null);
-  const hasMissing = visibleDates.some((date) => !own.has(date));
+  const week = useMemo(() => weekDates(anchor), [anchor]);
+  const grid = useMemo(() => monthGrid(anchor), [anchor]);
+  const visibleDates = useMemo(
+    () => (mode === 'week' ? week : grid.filter((d): d is string => d !== null)),
+    [mode, week, grid],
+  );
+  const hasMissing = useMemo(
+    () => visibleDates.some((date) => !own.has(date)),
+    [visibleDates, own],
+  );
 
   function goToday() {
     setAnchor(now);
@@ -127,21 +150,27 @@ export default function CalendarView({ employees, imports, selectedId, now }: Pr
   }
 
   const selectedCell = own.get(selected);
-  const ownInterval =
-    selectedCell?.kind === 'shift' && selectedCell.start && selectedCell.end
-      ? intervalFor(selected, selectedCell.start, selectedCell.end)
-      : null;
-  const colleagueNotes: ColleagueNote[] =
-    ownInterval && selectedCell?.kind === 'shift' && selectedCell.start && selectedCell.end
-      ? annotateColleagues(
-          ownInterval,
-          colleaguesFor(
-            { employeeId: selectedId, date: selected, start: selectedCell.start, end: selectedCell.end },
-            others,
-          ),
-          labelOf,
-        )
-      : [];
+  const ownInterval = useMemo(
+    () =>
+      selectedCell?.kind === 'shift' && selectedCell.start && selectedCell.end
+        ? intervalFor(selected, selectedCell.start, selectedCell.end)
+        : null,
+    [selected, selectedCell],
+  );
+  const colleagueNotes = useMemo<ColleagueNote[]>(
+    () =>
+      ownInterval && selectedCell?.kind === 'shift' && selectedCell.start && selectedCell.end
+        ? annotateColleagues(
+            ownInterval,
+            colleaguesFor(
+              { employeeId: selectedId, date: selected, start: selectedCell.start, end: selectedCell.end },
+              others,
+            ),
+            labelOf,
+          )
+        : [],
+    [ownInterval, selectedCell, selectedId, selected, others, labelOf],
+  );
 
   const title =
     mode === 'week' ? `${shortDay(week[0])} → ${shortDay(week[week.length - 1])}` : monthTitle(anchor);

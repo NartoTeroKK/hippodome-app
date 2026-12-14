@@ -30,8 +30,12 @@ export default function ExportPanel({ lastExportAt, hasData, onExported, onResto
       const at = new Date().toISOString();
       await storage().touchExportedAt(at);
       const bytes = await storage().exportDb();
-      const copy = bytes.slice();
-      const blob = new Blob([copy.buffer as ArrayBuffer], { type: 'application/vnd.sqlite3' });
+      // The buffer is transferred from the worker, so it already owns its
+      // bytes: re-view it as an ArrayBuffer-backed view (no copy) for Blob.
+      const buffer = bytes.buffer as ArrayBuffer;
+      const blob = new Blob([new Uint8Array(buffer, bytes.byteOffset, bytes.byteLength)], {
+        type: 'application/vnd.sqlite3',
+      });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;

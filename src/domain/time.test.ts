@@ -54,6 +54,12 @@ describe('colleagues (AC-014)', () => {
     expect(colleagues.map((c) => c.employeeId)).toEqual(['mario']);
   });
 
+  it('includes a previous-day night shift ending at the own start (year boundary)', () => {
+    const newYear = { employeeId: 'gaeta', date: '2027-01-01', start: '08:00', end: '16:00' };
+    const previous = { employeeId: 'ale', date: '2026-12-31', start: '20:00', end: '08:00' };
+    expect(colleaguesFor(newYear, [previous]).map((c) => c.employeeId)).toEqual(['ale']);
+  });
+
   it('excludes distant colleagues and the selected employee', () => {
     const colleagues = colleaguesFor(own, [
       { employeeId: 'gaeta', date: MON, start: '20:00', end: '05:00' },

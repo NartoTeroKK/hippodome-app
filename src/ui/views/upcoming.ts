@@ -15,12 +15,11 @@ export type Upcoming = {
  */
 export function upcomingFrom(now: Date, cells: ShiftCell[]): Upcoming {
   const today = toIsoDate(now);
-  const sorted = [...cells]
-    .filter((cell) => cell.kind !== 'empty')
-    .sort((a, b) => a.date.localeCompare(b.date));
-
-  const nextRest = sorted.find((cell) => cell.date >= today && cell.kind === 'word') ?? null;
-
+  let nextRest: ShiftCell | null = null;
+  for (const cell of cells) {
+    if (cell.kind !== 'word' || cell.date < today) continue;
+    if (!nextRest || cell.date < nextRest.date) nextRest = cell;
+  }
   return { nextRest };
 }
 

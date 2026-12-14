@@ -21,6 +21,9 @@
   const REC_MIN_SCORE = 0.5;
 
   function resizeRGB(src, sw, sh, dw, dh) {
+    // Identity geometry: callers only read the result, and bilinear sampling
+    // at ratio 1 is an exact pixel copy. Avoid a full-frame allocation.
+    if (sw === dw && sh === dh) return src;
     const out = new Uint8Array(dw * dh * 3);
     const xRatio = dw > 1 ? (sw - 1) / (dw - 1) : 0;
     const yRatio = dh > 1 ? (sh - 1) / (dh - 1) : 0;

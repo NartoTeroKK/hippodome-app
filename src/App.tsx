@@ -1,14 +1,10 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { clock } from './domain/clock';
-import type { Employee, ImportRecord } from './storage/types';
+import type { Employee, ImportRecord, StorageSnapshot } from './storage/types';
 import { storage } from './storage/client';
 import { employeeLabel } from './ui/employees';
 import Onboarding from './ui/onboarding/Onboarding';
-import RosterSetup from './ui/roster/RosterSetup';
-import ExportPanel from './ui/export/ExportPanel';
-import ImportFlow from './ui/import/ImportFlow';
 import HomeView from './ui/views/HomeView';
-import CalendarView from './ui/views/CalendarView';
 import { cellsFor } from './ui/views/cells';
 import { shortDay } from './ui/views/format';
 import { dedupeHistory } from './ui/views/history';
@@ -22,6 +18,11 @@ import SegmentedControl from './ui/components/SegmentedControl';
 import TabBar, { type TabId } from './ui/components/TabBar';
 import { uiErrorMessage } from './ui/errors';
 import { parseThemePref, resolveTheme, THEME_STORAGE_KEY, type ThemePref } from './ui/theme';
+
+const CalendarView = lazy(() => import('./ui/views/CalendarView'));
+const ImportFlow = lazy(() => import('./ui/import/ImportFlow'));
+const RosterSetup = lazy(() => import('./ui/roster/RosterSetup'));
+const ExportPanel = lazy(() => import('./ui/export/ExportPanel'));
 
 type View = 'home' | 'calendar' | 'settings' | 'import';
 
@@ -41,6 +42,33 @@ export default function App() {
       return 'system';
     }
   });
+
+  // One instant per render: Home, Calendar and the export banner must agree.
+  const now = clock.now();
+  const selected = useMemo(
+    () => employees?.find((employee) => employee.id === selection) ?? null,
+    [employees, selection],
+  );
+  const ownCells = useMemo(
+    () => (selection ? cellsFor(imports, selection) : []),
+    [imports, selection],
+  );
+  const importedWeeks = useMemo(() => dedupeHistory(imports), [imports]);
+  const importedSummary = useMemo(() => {
+    if (!importedWeeks.length) return null;
+    let from = importedWeeks[0].firstDate;
+    let to = importedWeeks[0].lastDate;
+    for (const week of importedWeeks) {
+      if (week.firstDate < from) from = week.firstDate;
+      if (week.lastDate > to) to = week.lastDate;
+    }
+    return { count: importedWeeks.length, from, to };
+  }, [importedWeeks]);
+  const lastExportLabel = useMemo(
+    () => (lastExportAt ? new Date(lastExportAt).toLocaleDateString('it-IT') : 'mai'),
+    [lastExportAt],
+  );
+  const exportNotice = exportReminder(lastExportAt, imports.length > 0, now);
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -84,20 +112,20 @@ export default function App() {
     };
   }, []);
 
-  async function refresh() {
-    const snapshot = await storage().getSnapshot();
-    setEmployees(snapshot.employees);
-    setImports(snapshot.imports);
-    setLastExportAt(snapshot.lastExportAt);
-  }
-
-  /** Full reload after a restore: the backup can change roster/selection too. */
-  async function reloadAll() {
-    const snapshot = await storage().getSnapshot();
+  function applySnapshot(snapshot: StorageSnapshot) {
     setEmployees(snapshot.employees);
     setSelection(snapshot.selection);
     setImports(snapshot.imports);
     setLastExportAt(snapshot.lastExportAt);
+  }
+
+  async function refresh() {
+    applySnapshot(await storage().getSnapshot());
+  }
+
+  /** Full reload after a restore: the backup can change roster/selection too. */
+  async function reloadAll() {
+    applySnapshot(await storage().getSnapshot());
     setInitError(null);
     setView('home');
   }
@@ -106,13 +134,9 @@ export default function App() {
     let cancelled = false;
     void (async () => {
       try {
-        await storage().init();
-        const snapshot = await storage().getSnapshot();
+        const snapshot = await storage().init();
         if (cancelled) return;
-        setEmployees(snapshot.employees);
-        setSelection(snapshot.selection);
-        setImports(snapshot.imports);
-        setLastExportAt(snapshot.lastExportAt);
+        applySnapshot(snapshot);
       } catch (caught) {
         if (cancelled) return;
         setInitError(uiErrorMessage(caught));
@@ -168,36 +192,24 @@ export default function App() {
   }
 
   if (employees.length === 0) {
-    return <RosterSetup onLoaded={(entries) => setEmployees(entries)} onRestored={reloadAll} />;
+    return (
+      <Suspense
+        fallback={
+          <main className="shell">
+            <LoadingState />
+          </main>
+        }
+      >
+        <RosterSetup onLoaded={(entries) => setEmployees(entries)} onRestored={reloadAll} />
+      </Suspense>
+    );
   }
 
   if (selection === null) {
     return <Onboarding employees={employees} onSelect={choose} error={error ?? undefined} />;
   }
 
-  const selected = employees.find((employee) => employee.id === selection);
   const employeeName = selected ? employeeLabel(selected) : selection;
-  const ownCells = cellsFor(imports, selection);
-  // Settings "Settimane importate": compressed summary over the deduped ranges.
-  const importedWeeks = dedupeHistory(imports);
-  const importedSummary =
-    importedWeeks.length > 0
-      ? {
-          count: importedWeeks.length,
-          from: importedWeeks.reduce(
-            (min, week) => (week.firstDate < min ? week.firstDate : min),
-            importedWeeks[0].firstDate,
-          ),
-          to: importedWeeks.reduce(
-            (max, week) => (week.lastDate > max ? week.lastDate : max),
-            importedWeeks[0].lastDate,
-          ),
-        }
-      : null;
-  const exportNotice = exportReminder(lastExportAt, imports.length > 0, clock.now());
-  const lastExportLabel = lastExportAt
-    ? new Date(lastExportAt).toLocaleDateString('it-IT')
-    : 'mai';
 
   function selectTab(id: TabId) {
     if (
@@ -259,85 +271,87 @@ export default function App() {
           </Banner>
         )}
 
-        {view === 'import' ? (
-          <ImportFlow
-            employees={employees}
-            selectedId={selection}
-            onDirtyChange={setImportDirty}
-            onCancel={() => setView('home')}
-            onSaved={async () => {
-              await refresh();
-              setView('home');
-            }}
-          />
-        ) : view === 'calendar' ? (
-          <CalendarView employees={employees} imports={imports} selectedId={selection} now={clock.now()} />
-        ) : view === 'home' ? (
-          <HomeView cells={ownCells} now={clock.now()} onImport={() => setView('import')} onOpenCalendar={() => setView('calendar')} />
-        ) : (
-          <>
-            <Card title="Chi sei">
-              <select id="employee-select" aria-label="Dipendente" value={selection} onChange={(event) => void choose(event.target.value)}>
-                {employees.map((employee) => (
-                  <option key={employee.id} value={employee.id}>
-                    {employeeLabel(employee)}
-                  </option>
-                ))}
-              </select>
-              <p className="field-hint" style={{ marginTop: 'var(--space-2)' }}>
-                Il cambio è immediato e non richiede un nuovo import.
-              </p>
-            </Card>
-            <Card title="Tema">
-              <SegmentedControl
-                label="Tema dell'app"
-                options={[
-                  { value: 'system', label: 'Sistema' },
-                  { value: 'light', label: 'Chiaro' },
-                  { value: 'dark', label: 'Scuro' },
-                ]}
-                value={themePref}
-                onChange={changeTheme}
-              />
-              <p className="field-hint" style={{ marginTop: 'var(--space-2)' }}>
-                «Sistema» segue l'impostazione del telefono.
-              </p>
-            </Card>
-            <Card title="Settimane importate">
-              {importedSummary ? (
-                <details className="history-disclosure">
-                  <summary>
-                    {importedSummary.count === 1
-                      ? '1 settimana importata'
-                      : `${importedSummary.count} settimane importate`}{' '}
-                    · {shortDay(importedSummary.from)} → {shortDay(importedSummary.to)}
-                  </summary>
-                  <ul className="history">
-                    {importedWeeks.map((item) => (
-                      <li key={item.id}>
-                        {shortDay(item.firstDate)} → {shortDay(item.lastDate)}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              ) : (
-                <p className="muted">Nessun import.</p>
-              )}
-            </Card>
-            <ExportPanel
-              lastExportAt={lastExportAt}
-              hasData={imports.length > 0}
-              onExported={setLastExportAt}
-              onRestored={reloadAll}
+        <Suspense fallback={<LoadingState />}>
+          {view === 'import' ? (
+            <ImportFlow
+              employees={employees}
+              selectedId={selection}
+              onDirtyChange={setImportDirty}
+              onCancel={() => setView('home')}
+              onSaved={async () => {
+                await refresh();
+                setView('home');
+              }}
             />
-            <footer className="muted">
-              <span className="footer-brand">
-                <LogoMark size={22} />
-              </span>
-              Nessun dato lascia il telefono
-            </footer>
-          </>
-        )}
+          ) : view === 'calendar' ? (
+            <CalendarView employees={employees} imports={imports} selectedId={selection} now={now} />
+          ) : view === 'home' ? (
+            <HomeView cells={ownCells} now={now} onImport={() => setView('import')} onOpenCalendar={() => setView('calendar')} />
+          ) : (
+            <>
+              <Card title="Chi sei">
+                <select id="employee-select" aria-label="Dipendente" value={selection} onChange={(event) => void choose(event.target.value)}>
+                  {employees.map((employee) => (
+                    <option key={employee.id} value={employee.id}>
+                      {employeeLabel(employee)}
+                    </option>
+                  ))}
+                </select>
+                <p className="field-hint" style={{ marginTop: 'var(--space-2)' }}>
+                  Il cambio è immediato e non richiede un nuovo import.
+                </p>
+              </Card>
+              <Card title="Tema">
+                <SegmentedControl
+                  label="Tema dell'app"
+                  options={[
+                    { value: 'system', label: 'Sistema' },
+                    { value: 'light', label: 'Chiaro' },
+                    { value: 'dark', label: 'Scuro' },
+                  ]}
+                  value={themePref}
+                  onChange={changeTheme}
+                />
+                <p className="field-hint" style={{ marginTop: 'var(--space-2)' }}>
+                  «Sistema» segue l'impostazione del telefono.
+                </p>
+              </Card>
+              <Card title="Settimane importate">
+                {importedSummary ? (
+                  <details className="history-disclosure">
+                    <summary>
+                      {importedSummary.count === 1
+                        ? '1 settimana importata'
+                        : `${importedSummary.count} settimane importate`}{' '}
+                      · {shortDay(importedSummary.from)} → {shortDay(importedSummary.to)}
+                    </summary>
+                    <ul className="history">
+                      {importedWeeks.map((item) => (
+                        <li key={item.id}>
+                          {shortDay(item.firstDate)} → {shortDay(item.lastDate)}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : (
+                  <p className="muted">Nessun import.</p>
+                )}
+              </Card>
+              <ExportPanel
+                lastExportAt={lastExportAt}
+                hasData={imports.length > 0}
+                onExported={setLastExportAt}
+                onRestored={reloadAll}
+              />
+              <footer className="muted">
+                <span className="footer-brand">
+                  <LogoMark size={22} />
+                </span>
+                Nessun dato lascia il telefono
+              </footer>
+            </>
+          )}
+        </Suspense>
       </main>
       <TabBar active={view} onSelect={selectTab} />
     </>
