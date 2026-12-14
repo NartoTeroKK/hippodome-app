@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { clock } from '../../domain/clock';
 import { overlappedImports, type ImportRange } from '../../domain/overlap';
 import { datesForWeek } from '../../domain/dates';
@@ -26,6 +26,7 @@ type Props = {
 };
 
 const MAX_PHOTOS = 6;
+const LOW_CONFIDENCE = 0.75;
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
 
 type PickStatus = 'checking' | 'ready' | 'rejected';
@@ -45,6 +46,10 @@ type Draft = {
   overlaps: ImportRange[];
   warnings: string[];
   saved: boolean;
+  /** Original photo for the correction preview (revoked on unmount/skip). */
+  imageUrl: string;
+  /** OCR confidence per cell key; editing a cell clears its score. */
+  scores: Record<string, number>;
   /** OCR inference only; `totalMs` is the whole photo→draft path (AC-017). */
   ms: number;
   totalMs: number;
@@ -94,12 +99,24 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel, o
   const selected = employees.find((employee) => employee.id === selectedId);
   const readyCount = picks.filter((p) => p.status === 'ready').length;
   const checkingCount = picks.filter((p) => p.status === 'checking').length;
+  const urls = useRef<Set<string>>(new Set());
+
+  useEffect(
+    () => () => {
+      for (const url of urls.current) URL.revokeObjectURL(url);
+      urls.current.clear();
+    },
+    [],
+  );
 
   const results = useMemo(
     () => drafts.map((draft) => ({ draft, result: finalizeCells(cellsOf(draft), selectedId) })),
     [drafts, selectedId],
   );
   const totalBlocking = results.reduce((sum, r) => sum + r.result.blocking.length, 0);
+  const hasLowConfidence = results.some(({ draft }) =>
+    Object.values(draft.scores).some((score) => score < LOW_CONFIDENCE),
+  );
   const isSaving = stage === 'saving';
   const dirty =
     stage === 'processing' ||
@@ -176,7 +193,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel, o
     setRejections((current) => current.filter((r) => r.pickId !== id));
   }
 
-  async function processOne(file: File): Promise<Draft | ProcessRejection> {
+  async function processOne(file: File, imageUrl: string): Promise<Draft | ProcessRejection> {
     const startedAt = performance.now();
     const image = await loadImage(file);
     const recognized = await recognizeImage(image, image.naturalWidth, image.naturalHeight);
@@ -194,8 +211,11 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel, o
     const week = datesForWeek(monday);
 
     const texts: Record<string, string> = {};
+    const scores: Record<string, number> = {};
     for (const cell of extraction.cells) {
-      texts[cellKey(cell.employeeId, week[cell.column])] = cellText(cell);
+      const key = cellKey(cell.employeeId, week[cell.column]);
+      texts[key] = cellText(cell);
+      scores[key] = cell.score;
     }
 
     const imports = await storage().loadImports();
@@ -210,6 +230,8 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel, o
       overlaps,
       warnings: compat.warnings,
       saved: false,
+      imageUrl,
+      scores,
       ms: recognized.ms,
       totalMs: Math.round(performance.now() - startedAt),
     };
@@ -233,11 +255,19 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel, o
     for (let i = 0; i < ready.length; i++) {
       const item = ready[i];
       setProgress({ current: i + 1, total: ready.length, name: item.name });
+      const imageUrl = URL.createObjectURL(item.file);
+      urls.current.add(imageUrl);
       try {
-        const outcome = await processOne(item.file);
+        const outcome = await processOne(item.file, imageUrl);
         if ('texts' in outcome) found.push(outcome);
-        else rejected.push({ ...outcome, pickId: item.id });
+        else {
+          URL.revokeObjectURL(imageUrl);
+          urls.current.delete(imageUrl);
+          rejected.push({ ...outcome, pickId: item.id });
+        }
       } catch (caught) {
+        URL.revokeObjectURL(imageUrl);
+        urls.current.delete(imageUrl);
         rejected.push({
           pickId: item.id,
           name: item.name,
@@ -262,6 +292,13 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel, o
 
     // Duplicate/overlapping week in batch: last photo wins, earlier draft dropped.
     const { kept: deduped, notices: dupNotices } = dedupeDrafts(found);
+    const keptIds = new Set(deduped.map((draft) => draft.id));
+    for (const draft of found) {
+      if (!keptIds.has(draft.id)) {
+        URL.revokeObjectURL(draft.imageUrl);
+        urls.current.delete(draft.imageUrl);
+      }
+    }
 
     setRejections(rejected);
     setNotices(dupNotices);
@@ -276,8 +313,30 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel, o
 
   function updateDraftText(draftId: string, key: string, value: string) {
     setDrafts((current) =>
-      current.map((d) => (d.id === draftId ? { ...d, texts: { ...d.texts, [key]: value } } : d)),
+      current.map((d) => {
+        if (d.id !== draftId) return d;
+        const scores = { ...d.scores };
+        delete scores[key];
+        return { ...d, texts: { ...d.texts, [key]: value }, scores };
+      }),
     );
+  }
+
+  function skipDraft(draftId: string) {
+    if (isSaving) return;
+    const draft = drafts.find((item) => item.id === draftId);
+    if (!draft || draft.saved) return;
+    if (!window.confirm(`Scartare la settimana ${shortDay(draft.dates[0])}? Non verrà salvata.`)) {
+      return;
+    }
+    URL.revokeObjectURL(draft.imageUrl);
+    urls.current.delete(draft.imageUrl);
+    const remaining = drafts.filter((item) => item.id !== draftId);
+    setDrafts(remaining);
+    if (!remaining.length) {
+      setStage('pick');
+      setPickNotice('Nessuna settimana selezionata: rielabora le foto o annulla.');
+    }
   }
 
   async function confirmAll() {
@@ -357,6 +416,9 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel, o
             {n}
           </Banner>
         ))}
+        {hasLowConfidence && (
+          <p className="muted">Bordo dorato: lettura OCR incerta, controlla la cella.</p>
+        )}
 
         {results.map(({ draft, result }) => (
           <Card
@@ -371,6 +433,23 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel, o
             <p className="muted">
               OCR {seconds(draft.ms)} s · Totale foto→anteprima {seconds(draft.totalMs)} s.
             </p>
+            <p className="row" style={{ marginTop: 'var(--space-2)' }}>
+              <Button
+                variant="ghost"
+                onClick={() => skipDraft(draft.id)}
+                disabled={isSaving || draft.saved}
+              >
+                Scarta questa settimana
+              </Button>
+            </p>
+            <details className="import-photo-disclosure">
+              <summary>Foto originale · {draft.sourceName}</summary>
+              <img
+                className="import-photo"
+                src={draft.imageUrl}
+                alt={`Foglio turni: ${draft.sourceName}`}
+              />
+            </details>
             {draft.warnings.map((w) => (
               <Banner key={w} tone="warn">
                 {w}
@@ -384,6 +463,7 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel, o
               </Banner>
             )}
 
+            <p className="muted import-hint">Scorri la tabella per vedere tutti i giorni.</p>
             <div className="import-scroll">
               <table className="import-table">
                 <thead>
@@ -407,15 +487,20 @@ export default function ImportFlow({ employees, selectedId, onSaved, onCancel, o
                         const text = draft.texts[key] ?? '';
                         const parsed = parseCellInput(text);
                         const invalid = parsed.kind === 'unread' || parsed.kind === 'empty';
+                        const score = draft.scores[key];
+                        const low = !invalid && score !== undefined && score < LOW_CONFIDENCE;
+                        const classes = ['cell', invalid ? 'invalid' : low ? 'low-confidence' : '']
+                          .filter(Boolean)
+                          .join(' ');
                         return (
                           <td key={date}>
                             <input
                               value={text}
                               onChange={(event) => updateDraftText(draft.id, key, event.target.value)}
                               placeholder={invalid ? 'non letto' : ''}
-                              className={invalid ? 'cell invalid' : 'cell'}
+                              className={classes}
                               inputMode="text"
-                              aria-label={`${employee.name} ${date}`}
+                              aria-label={`${employee.name} ${date}${low ? ', lettura incerta' : ''}`}
                             />
                           </td>
                         );

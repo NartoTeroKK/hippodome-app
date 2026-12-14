@@ -201,6 +201,15 @@
 .cal-selected .cal-weekday,
 .cal-selected .cal-mini,
 .cal-selected .cal-mini-rest { color: var(--fg); }
+.cal-missing .cal-daynum { color: var(--muted); }
+.cal-today .cal-missing .cal-daynum,
+.cal-selected .cal-missing .cal-daynum { color: var(--fg); }
+.cal-mini-missing { color: var(--muted); font-weight: 400; }
+.cal-mini-long {
+  display: flex; flex-direction: column; align-items: center; gap: 0;
+  font-size: 0.625rem; line-height: 1.15; letter-spacing: -0.01em; white-space: normal;
+}
+.cal-legend { margin-top: var(--space-2); }
 .cal-blank { min-height: 3.5rem; }
 .detail-value { font-size: 1.5rem; font-weight: 700; line-height: 1.2; margin: var(--space-1) 0; overflow-wrap: anywhere; }
 

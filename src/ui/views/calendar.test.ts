@@ -34,6 +34,8 @@ describe('miniLabel', () => {
   it('shortens shifts and passes words through', () => {
     expect(miniLabel({ ...base, kind: 'shift', value: '', start: '07:00', end: '14:00' } as Cell)).toBe('7–14');
     expect(miniLabel({ ...base, kind: 'shift', value: '', start: '22:00', end: '06:00' } as Cell)).toBe('22–6');
+    expect(miniLabel({ ...base, kind: 'shift', value: '', start: '14:30', end: '21:00' } as Cell)).toBe('14:30–21');
+    expect(miniLabel({ ...base, kind: 'shift', value: '', start: '09:05', end: '17:45' } as Cell)).toBe('09:05–17:45');
     expect(miniLabel({ ...base, kind: 'word', value: 'Riposo', start: '', end: '' } as Cell)).toBe('Riposo');
     expect(miniLabel({ ...base, kind: 'unread', value: '', start: '', end: '' } as Cell)).toBe('?');
     expect(miniLabel(undefined)).toBe('');

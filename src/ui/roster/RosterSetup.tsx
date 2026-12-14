@@ -20,6 +20,7 @@ type Props = {
  */
 export default function RosterSetup({ onLoaded, onRestored }: Props) {
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,15 +53,25 @@ export default function RosterSetup({ onLoaded, onRestored }: Props) {
       <Card>
         <form onSubmit={unlock} className="file">
           <Field label="Password elenco" htmlFor="roster-password">
-            <input
-              id="roster-password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="current-password"
-              disabled={busy}
-              required
-            />
+            <div className="password-row">
+              <input
+                id="roster-password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete="current-password"
+                disabled={busy}
+                required
+              />
+              <Button
+                variant="ghost"
+                onClick={() => setShowPassword((value) => !value)}
+                aria-pressed={showPassword}
+                disabled={busy}
+              >
+                {showPassword ? 'Nascondi' : 'Mostra'}
+              </Button>
+            </div>
           </Field>
           <Button type="submit" variant="primary" block disabled={busy || !password}>
             {busy ? 'Sblocco…' : 'Sblocca'}

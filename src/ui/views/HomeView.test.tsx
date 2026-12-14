@@ -50,4 +50,21 @@ describe('HomeView (AC-012)', () => {
     expect(html).toContain('Corso');
     expect(html).not.toContain('Prossimo riposo');
   });
+
+  it('caps the days list and links to the calendar (C8)', () => {
+    const days: ShiftCell[] = Array.from({ length: 10 }, (_, index) => ({
+      date: `2026-12-${String(14 + index).padStart(2, '0')}`,
+      kind: 'word',
+      value: 'Riposo',
+      start: '',
+      end: '',
+    }));
+    const html = renderToString(
+      <HomeView cells={days} now={new Date(2026, 11, 14, 9, 0)} onOpenCalendar={() => {}} />,
+    );
+    const clean = html.replace(/<!-- -->/g, '');
+    expect(clean.match(/<li/g)).toHaveLength(7);
+    expect(clean).toContain('+3 altre giornate');
+    expect(clean).toContain('Apri calendario');
+  });
 });

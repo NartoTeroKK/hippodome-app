@@ -25,7 +25,11 @@ const box = (x: number, y: number, w = 40, h = 12): Point[] => [
   [x + w / 2, y + h / 2],
   [x - w / 2, y + h / 2],
 ];
-const token = (text: string, x: number, y: number): Token => ({ text, box: box(x, y), score: 0.99 });
+const token = (text: string, x: number, y: number, score = 0.99): Token => ({
+  text,
+  box: box(x, y),
+  score,
+});
 
 function baseTokens(): Token[] {
   const tokens: Token[] = [];
@@ -67,6 +71,14 @@ describe('extractCells (FR-003)', () => {
     const cells = extractCells(tokens, ROSTER).cells;
     expect(cellOf(cells, 'e1', 0)).toMatchObject({ kind: 'shift', start: '14:00', end: '21:00' });
     expect(cellOf(cells, 'e1', 1)).toMatchObject({ kind: 'shift', start: '20:00', end: '05:00' });
+  });
+
+  it('exposes the minimum OCR score of the chosen tokens (C2)', () => {
+    const tokens = baseTokens();
+    tokens.push(token('14,00', 190, ROW_Y[0], 0.42), token('21,00', 210, ROW_Y[0], 0.93));
+    const cell = cellOf(extractCells(tokens, ROSTER).cells, 'e1', 0);
+    expect(cell.score).toBeCloseTo(0.42, 5);
+    expect(cellOf(extractCells(baseTokens(), ROSTER).cells, 'e1', 0).score).toBe(1);
   });
 
   it('stores a non-shift word verbatim', () => {

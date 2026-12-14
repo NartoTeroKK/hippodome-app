@@ -19,6 +19,8 @@ export type ExtractedCell = {
   start: string;
   end: string;
   raw: string;
+  /** 0..1 OCR confidence of the chosen tokens; 1 when the cell is empty. */
+  score: number;
 };
 
 export type Extraction = {
@@ -260,18 +262,21 @@ function resolveCell(candidates: Candidate[], yTolerance: number): {
   start: string;
   end: string;
   tokens: Candidate[];
+  score: number;
 } {
   const known = candidates.filter((c) => c.kind === 'word' && c.known);
   if (known.length) {
-    return { kind: 'word', value: mostCommon(known).value, start: '', end: '', tokens: known };
+    const chosen = mostCommon(known);
+    return { kind: 'word', value: chosen.value, start: '', end: '', tokens: known, score: chosen.score };
   }
   const unknown = candidates.filter((c) => c.kind === 'word');
   const times = candidates.filter((c) => c.kind === 'time').sort((a, b) => a.y - b.y);
   if (!times.length) {
     if (unknown.length) {
-      return { kind: 'word', value: mostCommon(unknown).value, start: '', end: '', tokens: unknown };
+      const chosen = mostCommon(unknown);
+      return { kind: 'word', value: chosen.value, start: '', end: '', tokens: unknown, score: chosen.score };
     }
-    return { kind: 'empty', value: '', start: '', end: '', tokens: [] };
+    return { kind: 'empty', value: '', start: '', end: '', tokens: [], score: 1 };
   }
 
   const clusters: Candidate[][] = [[times[0]]];
@@ -298,9 +303,17 @@ function resolveCell(candidates: Candidate[], yTolerance: number): {
 
   if (unique.length < 2) {
     if (unknown.length) {
-      return { kind: 'word', value: mostCommon(unknown).value, start: '', end: '', tokens: unknown };
+      const chosen = mostCommon(unknown);
+      return { kind: 'word', value: chosen.value, start: '', end: '', tokens: unknown, score: chosen.score };
     }
-    return { kind: 'unread', value: '', start: '', end: '', tokens: unique };
+    return {
+      kind: 'unread',
+      value: '',
+      start: '',
+      end: '',
+      tokens: unique,
+      score: unique.length ? Math.min(...unique.map((candidate) => candidate.score)) : 0,
+    };
   }
   return {
     kind: 'shift',
@@ -308,6 +321,7 @@ function resolveCell(candidates: Candidate[], yTolerance: number): {
     start: unique[0].value,
     end: unique[unique.length - 1].value,
     tokens: unique,
+    score: Math.min(unique[0].score, unique[unique.length - 1].score),
   };
 }
 
@@ -325,7 +339,7 @@ export function extractCells(tokens: Token[], roster: RosterLike[]): Extraction 
   for (const { id: employeeId } of roster) {
     for (let column = 0; column < DAY_NAMES.length; column++) {
       if (!rowIds.has(employeeId)) {
-        out.push({ employeeId, column, kind: 'unread', value: '', start: '', end: '', raw: '' });
+        out.push({ employeeId, column, kind: 'unread', value: '', start: '', end: '', raw: '', score: 0 });
         continue;
       }
       const resolved = resolveCell(cells.get(`${employeeId}|${column}`) ?? [], 0.12 * rowSpacing);
@@ -337,6 +351,7 @@ export function extractCells(tokens: Token[], roster: RosterLike[]): Extraction 
         start: resolved.start,
         end: resolved.end,
         raw: resolved.tokens.map((token) => `${token.text}@${Math.round(token.x)}`).join(' '),
+        score: resolved.score,
       });
     }
   }

@@ -24,7 +24,10 @@ export default function Onboarding({ employees, onSelect, error }: Props) {
           {employees.map((employee) => (
             <li key={employee.id}>
               <button type="button" className="employee" onClick={() => onSelect(employee.id)}>
-                {employeeLabel(employee)}
+                <span>{employeeLabel(employee)}</span>
+                <span className="employee-chevron" aria-hidden="true">
+                  ›
+                </span>
               </button>
             </li>
           ))}

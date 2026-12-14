@@ -32,12 +32,13 @@ export function monthTitle(anchor: Date): string {
   return `${MONTHS_IT[anchor.getMonth()]} ${anchor.getFullYear()}`;
 }
 
-const hourOnly = (time: string) => String(Number(time.slice(0, 2)));
+const compactTime = (time: string) =>
+  time.endsWith(':00') ? String(Number(time.slice(0, 2))) : time.slice(0, 5);
 
-/** Compact cell caption for strip/grid cells (hours only — full times in detail/aria). */
+/** Compact cell caption for strip/grid cells (full times in detail/aria). */
 export function miniLabel(cell: Cell | undefined): string {
   if (!cell) return '';
-  if (cell.kind === 'shift') return `${hourOnly(cell.start)}–${hourOnly(cell.end)}`;
+  if (cell.kind === 'shift') return `${compactTime(cell.start)}–${compactTime(cell.end)}`;
   if (cell.kind === 'word') return cell.value;
   if (cell.kind === 'unread') return '?';
   return '';

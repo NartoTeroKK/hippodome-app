@@ -107,6 +107,12 @@ export default function CalendarView({ employees, imports, selectedId, now }: Pr
   const week = weekDates(anchor);
   const grid = monthGrid(anchor);
   const visibleDates = mode === 'week' ? week : grid.filter((d): d is string => d !== null);
+  const hasMissing = visibleDates.some((date) => !own.has(date));
+
+  function goToday() {
+    setAnchor(now);
+    setSelected(today);
+  }
 
   function move(delta: number) {
     const next = mode === 'week' ? moveWeeks(anchor, delta) : addMonths(anchor, delta);
@@ -151,6 +157,7 @@ export default function CalendarView({ employees, imports, selectedId, now }: Pr
       'cal-cell',
       date === today ? 'cal-today' : '',
       date === selected ? 'cal-selected' : '',
+      cell ? '' : 'cal-missing',
     ]
       .filter(Boolean)
       .join(' ');
@@ -166,10 +173,27 @@ export default function CalendarView({ employees, imports, selectedId, now }: Pr
         {mode === 'week' && <span className="cal-weekday">{weekday}</span>}
         {' '}
         <span className="cal-daynum">{day}</span>
-        {mini && (
+        {cell ? (
+          mini && (
+            <>
+              {' '}
+              {cell.kind === 'shift' && mini.includes(':') ? (
+                <span className="cal-mini cal-mini-long">
+                  {mini.split('–').map((part, index) => (
+                    <span key={`${part}-${index}`}>{part}</span>
+                  ))}
+                </span>
+              ) : (
+                <span className={cell.kind === 'word' ? 'cal-mini cal-mini-rest' : 'cal-mini'}>
+                  {mini}
+                </span>
+              )}
+            </>
+          )
+        ) : (
           <>
             {' '}
-            <span className={cell?.kind === 'word' ? 'cal-mini cal-mini-rest' : 'cal-mini'}>{mini}</span>
+            <span className="cal-mini cal-mini-missing">–</span>
           </>
         )}
         {/* Visible text stays the accessible-name source; full times are hidden text. */}
@@ -200,6 +224,9 @@ export default function CalendarView({ employees, imports, selectedId, now }: Pr
             value={mode}
             onChange={changeMode}
           />
+          <Button variant="ghost" onClick={goToday}>
+            Oggi
+          </Button>
         </div>
 
         {mode === 'month' && (
@@ -217,6 +244,7 @@ export default function CalendarView({ employees, imports, selectedId, now }: Pr
               )
             : week.map((date, i) => renderCell(date, i))}
         </div>
+        {hasMissing && <p className="muted cal-legend">– giorno non importato</p>}
       </Card>
 
       <Card>

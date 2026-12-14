@@ -93,24 +93,32 @@ export default function HomeView({ cells, now, onImport, onOpenCalendar }: Props
   }
 
   if (state.mode === 'days') {
+    const shownDays = state.days.slice(0, 7);
+    const hiddenDays = state.days.length - shownDays.length;
     return (
       <Card title="Prossimi giorni">
         <ul className="rest">
-          {state.days.map((cell) => (
+          {shownDays.map((cell) => (
             <li key={`${cell.date}-${cell.value}`}>
               <span className="upcoming-date">{shortDay(cell.date)}</span>
               <CellValue cell={cell} />
             </li>
           ))}
         </ul>
+        {hiddenDays > 0 && <p className="muted">+{hiddenDays} altre giornate.</p>}
         <p className="muted">Nessun turno futuro salvato: importa un nuovo foglio.</p>
-        {onImport && (
-          <p className="row" style={{ marginTop: 'var(--space-3)' }}>
+        <div className="row" style={{ marginTop: 'var(--space-3)' }}>
+          {onImport && (
             <Button variant="primary" onClick={onImport}>
               Importa turni
             </Button>
-          </p>
-        )}
+          )}
+          {onOpenCalendar && (
+            <Button variant="ghost" onClick={onOpenCalendar}>
+              Apri calendario
+            </Button>
+          )}
+        </div>
       </Card>
     );
   }
