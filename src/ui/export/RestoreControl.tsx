@@ -60,7 +60,8 @@ export default function RestoreControl({
         <span>{restoring ? 'Ripristino…' : label}</span>
         <input
           type="file"
-          accept=".sqlite,application/vnd.sqlite3,application/x-sqlite3"
+          // No `accept` filter: iOS greys out `.sqlite` (unknown UTI), so the
+          // backup cannot be selected. `isSqliteFile` rejects wrong files.
           disabled={restoring}
           onChange={(event) => {
             const file = event.target.files?.[0];
